@@ -2,6 +2,11 @@ name: Delta Kernel — OnePlus 7 Series Universal Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - delta-op7-series
+    paths:
+      - '.github/workflows/delta-op7-series-universal.yml'
 
 permissions:
   contents: read
