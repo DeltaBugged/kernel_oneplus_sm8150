@@ -52,8 +52,8 @@ def main() -> int:
     require(syn_make, r"obj-\$\(CONFIG_TOUCHPANEL_SYNAPTICS_S3706\)\s+\+= S3706/", "Synaptics Makefile")
     require(s3706_make, r"obj-\$\(CONFIG_TOUCHPANEL_SYNAPTICS_S3706\)\s+\+= synaptics_drivers_s3706\.o", "S3706 Makefile")
     require(s3706_kconfig, r"config TOUCHPANEL_SYNAPTICS_S3706", "S3706 Kconfig")
-    require(samsung_make, r"obj-\\$\\(CONFIG_TOUCHPANEL_SAMSUNG_S6SY761\\)\\s+\\+= S6SY761/", "Samsung touchscreen Makefile")
-    require(samsung_s6_make, r"obj-\\$\\(CONFIG_TOUCHPANEL_SAMSUNG_S6SY761\\)\\s+\\+= sec_drivers_s6sy761\\.o", "Samsung S6SY761 Makefile")
+    require(samsung_make, r"obj-\$\(CONFIG_TOUCHPANEL_SAMSUNG_S6SY761\)\s+\+= S6SY761/", "Samsung touchscreen Makefile")
+    require(samsung_s6_make, r"obj-\$\(CONFIG_TOUCHPANEL_SAMSUNG_S6SY761\)\s+\+= sec_drivers_s6sy761\.o", "Samsung S6SY761 Makefile")
     require(samsung_s6_kconfig, r"config TOUCHPANEL_SAMSUNG_S6SY761", "Samsung S6SY761 Kconfig")
     checks.append("Synaptics S3706 and Samsung S6SY761 Kconfig/Makefile build chains are connected")
 
