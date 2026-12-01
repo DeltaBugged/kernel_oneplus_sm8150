@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   source-audit:
-    name: Verify shared SM8150 baseline
+    name: Verify SM8150 baseline and BakaSU-preservation policy
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -31,7 +31,13 @@ jobs:
           grep -q '^SUBLEVEL = 357$' Makefile
           test -f arch/arm64/configs/vendor/sm8150-perf_defconfig
           grep -q '^CONFIG_ARCH_SM8150=y$' arch/arm64/configs/vendor/sm8150-perf_defconfig
+          grep -q 'BakaSU' README-DELTA-OP7.md
+          if grep -qi 'replace it with KernelSU\|KernelSU-Next port' README-DELTA-OP7.md; then
+            echo "Unexpected root implementation policy text"
+            exit 1
+          fi
           echo "Kernel baseline: $(grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL) =' Makefile | tr '\n' ' ')"
           echo "Shared SM8150 performance defconfig: present"
+          echo "Root implementation policy: preserve existing BakaSU"
           printf '%s\n' guacamoleb guacamole hotdogb hotdog
-          echo "This is a source audit only; device boot support still requires per-device DTS/DTBO and hardware validation."
+          echo "Source audit only; each device still needs DTS/DTBO and hardware validation."
