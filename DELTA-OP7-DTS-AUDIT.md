@@ -8,8 +8,8 @@ Branch: delta-op7-series
 |---|---|
 | OnePlus 7 | guacamoleb |
 | OnePlus 7 Pro | guacamole |
-| OnePlus 7T | hotdogb |
-| OnePlus 7T Pro | hotdog |
+| OnePlus 7T | hotdog |
+| OnePlus 7T Pro | hotdogb |
 
 This distinction matters: hotdogb is the OnePlus 7T and hotdog is the OnePlus 7T Pro. The 5G models are excluded.
 
