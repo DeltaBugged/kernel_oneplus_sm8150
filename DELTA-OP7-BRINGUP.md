@@ -20,11 +20,17 @@ Do not swap the hotdog and hotdogb identities. 5G variants are out of scope.
 - Preserved existing base-DTB associations and device DTSI contents.
 - Added CI source-audit and DT overlay compilation workflows.
 - CI successfully compiled and uploaded 13 DTBO artifacts.
-- Did not change the shared SM8150 defconfig, root implementation, or existing hotdogb runtime implementation.
+- Kept the shared SM8150 defconfig, root implementation, and existing hotdogb runtime implementation unchanged.
 
-## Next gates
+## Source-level next work
 
-1. Compare generated overlays with exact stock device firmware and confirm board / PCB revision matching.
+- Keep auditing each device's existing DTSI chain and hardware-specific drivers without changing shared runtime behavior blindly.
+- Only make isolated changes when source evidence shows a missing or incorrect device definition.
+- Keep all device additions behind source/CI checks; do not infer support from a successful DTBO compile.
+
+## Validation still required
+
+1. Confirm stock firmware board / PCB revision matching and overlay selection.
 2. Establish the target ROM's DTB/DTBO packaging and bootloader selection path.
 3. Verify per-device panel, touch, fingerprint, camera, charging, NFC, audio, thermal and power behavior.
 4. Build device-specific kernel images and flash packages with strict device checks only after the image/DTB path is proven.
