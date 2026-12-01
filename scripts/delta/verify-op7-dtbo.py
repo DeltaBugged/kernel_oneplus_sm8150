@@ -63,7 +63,7 @@ def main() -> int:
             if scalar(decompiled, "oplus,dtsi_no") != dtsi_no:
                 raise ValueError("compiled oplus,dtsi_no does not match expected project")
             pcb_match = re.search(
-                r"\\boplus,pcb_range\\s*=\\s*<\\s*(0x[0-9a-fA-F]+|[0-9]+)\\s+(0x[0-9a-fA-F]+|[0-9]+)",
+                r"\boplus,pcb_range\s*=\s*<\s*(0x[0-9a-fA-F]+|[0-9]+)\s+(0x[0-9a-fA-F]+|[0-9]+)",
                 decompiled,
             )
             if not pcb_match:
