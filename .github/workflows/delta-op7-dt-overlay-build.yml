@@ -10,6 +10,7 @@ on:
       - 'arch/arm64/boot/dts/18865/**'
       - 'arch/arm64/boot/dts/19801/**'
       - 'arch/arm64/boot/dts/19863/**'
+      - 'scripts/delta/verify-op7-dtbo.py'
       - '.github/workflows/delta-op7-dt-overlay-build.yml'
 
 permissions:
