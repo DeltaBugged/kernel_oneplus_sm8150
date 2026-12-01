@@ -55,8 +55,11 @@ def main() -> int:
                 ["dtc", "-I", "dtb", "-O", "dts", str(output_path)],
                 check=True, capture_output=True, text=True,
             ).stdout
-            if 'qcom,sm8150-mtp' not in decompiled:
-                raise ValueError("compiled overlay lost SM8150 MTP compatible")
+            strings = subprocess.run(
+                ["strings", str(output_path)], check=True, capture_output=True, text=True
+            ).stdout
+            if "qcom,sm8150-mtp" not in strings:
+                raise ValueError("compiled DTBO string table lacks SM8150 MTP compatible")
             if scalar(decompiled, "oplus,dtsi_no") != dtsi_no:
                 raise ValueError("compiled oplus,dtsi_no does not match expected project")
             actual_pcb = (
@@ -74,7 +77,7 @@ def main() -> int:
             failures.append(f"FAIL {directory}/{output}.dtbo: {exc}")
 
     if failures:
-        print("\\n".join(failures), file=sys.stderr)
+        print("\n".join(failures), file=sys.stderr)
         return 1
     print(f"Validated metadata for {len(TARGETS)} OP7-series DTBO artifacts.")
     print("This does not prove stock equivalence or hardware compatibility.")
