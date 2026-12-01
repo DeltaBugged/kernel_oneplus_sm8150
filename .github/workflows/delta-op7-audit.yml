@@ -13,6 +13,9 @@ on:
       - 'arch/arm64/configs/vendor/oplus.config'
       - 'drivers/input/touchscreen/**'
       - 'scripts/delta/audit-op7-display-touch.py'
+      - 'scripts/delta/audit-op7-fingerprint-camera.py'
+      - 'drivers/input/oplus_fp_drivers/**'
+      - 'drivers/media/platform/msm/camera/**'
       - 'arch/arm64/boot/dts/18857/**'
       - 'arch/arm64/boot/dts/18865/**'
       - 'arch/arm64/boot/dts/19801/**'
@@ -71,6 +74,9 @@ jobs:
 
       - name: Audit OnePlus 7-series display and touchscreen source wiring
         run: python3 scripts/delta/audit-op7-display-touch.py
+
+      - name: Audit OnePlus 7-series fingerprint and camera source wiring
+        run: python3 scripts/delta/audit-op7-fingerprint-camera.py
 
       - name: Report validation boundary
         run: |
