@@ -57,11 +57,12 @@ def main() -> int:
     require(samsung_s6_kconfig, r"config TOUCHPANEL_SAMSUNG_S6SY761", "Samsung S6SY761 Kconfig")
     checks.append("Synaptics S3706 and Samsung S6SY761 Kconfig/Makefile build chains are connected")
 
-    # Project 18857 and 18865 declare Synaptics S3706 with distinct board
-    # coordinates, GPIOs and project IDs; preserve those differences.
+    # The touch nodes live in each project's sm8150-oem.dtsi, not the
+    # generic sm8150-mtp.dtsi. Projects 18857, 18865 and 19863 use S3706.
     for project, path in (
-        (18857, "arch/arm64/boot/dts/18857/sm8150-mtp.dtsi"),
-        (18865, "arch/arm64/boot/dts/18865/sm8150-mtp.dtsi"),
+        (18857, "arch/arm64/boot/dts/18857/sm8150-oem.dtsi"),
+        (18865, "arch/arm64/boot/dts/18865/sm8150-oem.dtsi"),
+        (19863, "arch/arm64/boot/dts/19863/sm8150-oem.dtsi"),
     ):
         src = read(path)
         require(src, r'compatible\s*=\s*"synaptics-s3706"', path)
@@ -81,7 +82,7 @@ def main() -> int:
     # Each vendor area declares the same supported DSI display candidates;
     # selection still depends on actual panel/boot firmware and is not inferred.
     panel_lists = []
-    for project in (18857, 18865, 19801):
+    for project in (18857, 18865, 19801, 19863):
         src = read(f"arch/arm64/boot/dts/{project}/sm8150-oem.dtsi")
         match = re.search(r"qcom,dsi-display-list\s*=\s*(.*?);", src, re.S)
         if not match:
@@ -89,7 +90,7 @@ def main() -> int:
         panel_lists.append(set(re.findall(r"&([A-Za-z0-9_]+)", match.group(1))))
     if not all(p == panel_lists[0] for p in panel_lists[1:]):
         raise AssertionError("vendor areas have different DSI panel candidate lists")
-    checks.append(f"DSI panel candidate list consistent across 18857/18865/19801 ({len(panel_lists[0])} entries)")
+    checks.append(f"DSI panel candidate list consistent across 18857/18865/19801/19863 ({len(panel_lists[0])} entries)")
 
     for item in checks:
         print("PASS " + item)
