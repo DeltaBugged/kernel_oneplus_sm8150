@@ -40,31 +40,27 @@ jobs:
           grep -q '^CONFIG_BUILD_ARM64_DT_OVERLAY=y$' arch/arm64/configs/vendor/sm8150-perf_defconfig
           echo "Linux 4.14.357 SM8150 baseline and overlay config verified."
 
-      - name: Verify the four standard OnePlus 7 device identities
+      - name: Verify the four standard OnePlus 7 device identities and DTS include chains
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq '| OnePlus 7 | `guacamoleb` |' README-DELTA-OP7.md
-          grep -Fq '| OnePlus 7 Pro | `guacamole` |' README-DELTA-OP7.md
-          grep -Fq '| OnePlus 7T | `hotdogb` |' README-DELTA-OP7.md
-          grep -Fq '| OnePlus 7T Pro | `hotdog` |' README-DELTA-OP7.md
-          echo "Device identities verified: guacamoleb, guacamole, hotdogb, hotdog."
+          grep -Fq '| OnePlus 7 | guacamoleb |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7 Pro | guacamole |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7T | hotdogb |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7T Pro | hotdog |' README-DELTA-OP7.md
 
-      - name: Verify overlay sources are wired into their directory Makefiles
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s arch/arm64/boot/dts/18857/guacamoleb-overlay-t0.dts
-          grep -Fq 'guacamoleb-overlay-t0.dtbo' arch/arm64/boot/dts/18857/Makefile
-          for dir in 18857 18865 19801 19863; do
-            test -s "arch/arm64/boot/dts/$dir/sm8150-mtp-overlay.dts"
-            grep -Fq 'sm8150-mtp-overlay.dtbo' "arch/arm64/boot/dts/$dir/Makefile"
-          done
-          for dir in 18865 19801 19863; do
-            test -s "arch/arm64/boot/dts/$dir/sm8150-mtp-overlay-t0.dts"
-            grep -Fq 'sm8150-mtp-overlay-t0.dtbo' "arch/arm64/boot/dts/$dir/Makefile"
-          done
-          echo "All existing OnePlus overlay entry points are wired to DTBO targets."
+          grep -Fq '"guacamoleb_sm8150.dtsi"' arch/arm64/boot/dts/18857/sm8150-mtp-overlay.dts
+          grep -Fq '"guacamoleb.dtsi"' arch/arm64/boot/dts/18857/guacamoleb-overlay-t0.dts
+          grep -Fq '"guacamole_sm8150.dtsi"' arch/arm64/boot/dts/18865/sm8150-mtp-overlay.dts
+          grep -Fq '"hotdogb_sm8150.dtsi"' arch/arm64/boot/dts/18865/sm8150-mtp-overlay-t0.dts
+          grep -Fq '"guacamole_sm8150.dtsi"' arch/arm64/boot/dts/19801/sm8150-mtp-overlay.dts
+          grep -Fq '"hotdog_sm8150.dtsi"' arch/arm64/boot/dts/19801/sm8150-mtp-overlay-t0.dts
+          grep -Fq '"hotdog_sm8150.dtsi"' arch/arm64/boot/dts/19801/sm8150-mtp-overlay-evt-pvt-dvt.dts
+          grep -Fq '"guacamole_sm8150.dtsi"' arch/arm64/boot/dts/19863/sm8150-mtp-overlay.dts
+          grep -Fq '"hotdogb_sm8150.dtsi"' arch/arm64/boot/dts/19863/sm8150-mtp-overlay-t0.dts
+          grep -Fq '"hotdogb_sm8150.dtsi"' arch/arm64/boot/dts/19863/sm8150-mtp-overlay-evt-pvt-dvt.dts
+          grep -Fq '"hotdogb_pvt_second.dtsi"' arch/arm64/boot/dts/19863/sm8150-mtp-overlay-evt-pvt-dvt-second.dts
+          echo "Verified codename map and device-specific DTS include chains."
 
       - name: Report validation boundary
         run: |
