@@ -1,0 +1,37 @@
+name: Delta Kernel — OP7 Series Source Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - delta-op7-series
+    paths:
+      - 'README-DELTA-OP7.md'
+      - 'arch/arm64/configs/vendor/sm8150-perf_defconfig'
+      - '.github/workflows/delta-op7-audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    name: Verify shared SM8150 baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify baseline source and report target matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f Makefile
+          grep -q '^VERSION = 4$' Makefile
+          grep -q '^PATCHLEVEL = 14$' Makefile
+          grep -q '^SUBLEVEL = 357$' Makefile
+          test -f arch/arm64/configs/vendor/sm8150-perf_defconfig
+          grep -q '^CONFIG_ARCH_SM8150=y$' arch/arm64/configs/vendor/sm8150-perf_defconfig
+          echo "Kernel baseline: $(grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL) =' Makefile | tr '\n' ' ')"
+          echo "Shared SM8150 performance defconfig: present"
+          printf '%s\n' guacamoleb guacamole hotdogb hotdog
+          echo "This is a source audit only; device boot support still requires per-device DTS/DTBO and hardware validation."
