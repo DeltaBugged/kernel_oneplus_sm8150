@@ -8,8 +8,8 @@ Branch: delta-op7-series
 |---|---|
 | OnePlus 7 | guacamoleb |
 | OnePlus 7 Pro | guacamole |
-| OnePlus 7T | hotdog |
-| OnePlus 7T Pro | hotdogb |
+| OnePlus 7T | hotdogb |
+| OnePlus 7T Pro | hotdog |
 
 This distinction matters: hotdogb is the OnePlus 7T and hotdog is the OnePlus 7T Pro. The 5G models are excluded.
 
@@ -42,27 +42,22 @@ The existing base-DTB associations were retained. No device DTSI contents, share
 
 ## CI result
 
-GitHub Actions DT overlay build completed successfully and verified 13 non-empty DTBO artifacts across 18857, 18865, 19801, and 19863.
-
-https://github.com/DeltaBugged/kernel_oneplus_sm8150/actions/runs/46570668756
+GitHub Actions DT overlay build completed successfully and verified 13 non-empty DTBO artifacts in the recorded successful run.
 
 ## Remaining engineering work
 
-1. Obtain the exact stock DTBO images / firmware builds for each supported model and hardware revision.
-2. Compare generated overlay metadata, compatible strings, board IDs, OPlus DTSI numbers, PCB ranges, and applied node changes against stock.
-3. Confirm which overlay combinations the target ROM and bootloader actually select; do not flash source-built overlays until this is established.
-4. Verify panel, touch, fingerprint, camera, PMIC, GPIO, NFC, charging, audio, thermal and power nodes against device-specific stock DTS.
-5. Build device-specific kernel images and AnyKernel3 packages only after the boot-image / DTB selection path is known. Keep strict codename checks in each package.
-6. Boot-test each physical device and validate major hardware. Keep hotdogb as the regression baseline.
+1. Compare generated overlays with exact stock firmware and confirm board / PCB revision matching.
+2. Confirm which overlay combinations the target ROM and bootloader actually select.
+3. Verify panel, touch, fingerprint, camera, PMIC, GPIO, NFC, charging, audio, thermal and power nodes against device-specific stock DTS.
+4. Build device-specific kernel images and AnyKernel3 packages only after the boot-image / DTB selection path is known. Keep strict codename checks in each package.
+5. Boot-test each physical device and validate major hardware. Keep hotdogb as the regression baseline.
 
 ## Validation status
 
-- Device codename mapping: verified against LineageOS device listings.
+- Device codename mapping: corrected and checked against LineageOS device listings.
 - DTS include-chain inventory: inspected for the listed overlay entry points.
 - Overlay Makefile wiring: complete.
 - DTBO compilation: passed for 13 artifacts in CI.
-- Stock DTBO equivalence and board/revision matching: pending.
-- ROM / bootloader DTBO selection: pending.
-- Physical boot and hardware validation: pending.
+- Stock equivalence, board/revision matching, ROM/bootloader selection, and physical boot: not yet validated.
 
-**Do not treat the branch or any generated artifact as universal-device support until the pending checks pass.**
+**Do not treat this branch or its generated artifacts as universal-device support until the pending checks pass.**
