@@ -10,6 +10,9 @@ on:
       - 'DELTA-OP7-DTS-AUDIT.md'
       - 'DELTA-OP7-BRINGUP.md'
       - 'arch/arm64/configs/vendor/sm8150-perf_defconfig'
+      - 'arch/arm64/configs/vendor/oplus.config'
+      - 'drivers/input/touchscreen/**'
+      - 'scripts/delta/audit-op7-display-touch.py'
       - 'arch/arm64/boot/dts/18857/**'
       - 'arch/arm64/boot/dts/18865/**'
       - 'arch/arm64/boot/dts/19801/**'
@@ -65,6 +68,9 @@ jobs:
           grep -Fq '"hotdogb_sm8150.dtsi"' arch/arm64/boot/dts/19863/sm8150-mtp-overlay-evt-pvt-dvt.dts
           grep -Fq '"hotdogb_pvt_second.dtsi"' arch/arm64/boot/dts/19863/sm8150-mtp-overlay-evt-pvt-dvt-second.dts
           echo "Verified codename map and device-specific DTS include chains."
+
+      - name: Audit OnePlus 7-series display and touchscreen source wiring
+        run: python3 scripts/delta/audit-op7-display-touch.py
 
       - name: Report validation boundary
         run: |
