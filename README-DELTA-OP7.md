@@ -7,9 +7,9 @@ Delta Kernel is being expanded from the existing OnePlus 7T (hotdogb) baseline t
 | Device | Codename | Vendor source area(s) | Current status |
 |---|---|---|---|
 | OnePlus 7 | guacamoleb | 18857 | Overlay targets compile; stock comparison and device validation pending |
-| OnePlus 7 Pro | guacamole | 18865 | Overlay targets compile; stock comparison and device validation pending |
-| OnePlus 7T | hotdog | 19801 | Overlay targets compile; stock comparison and device validation pending |
-| OnePlus 7T Pro | hotdogb | 18865, 19863 | Existing baseline; regression target |
+| OnePlus 7 Pro | guacamole | 18865, 19801, 19863 | Overlay targets compile; stock comparison and device validation pending |
+| OnePlus 7T | hotdogb | 18865, 19863 | Existing baseline; regression target |
+| OnePlus 7T Pro | hotdog | 19801 | Overlay targets compile; stock comparison and device validation pending |
 
 **Codename reminder:** hotdogb is OnePlus 7T; hotdog is OnePlus 7T Pro. The 5G variants are intentionally out of scope.
 
