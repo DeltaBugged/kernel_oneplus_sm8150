@@ -1,17 +1,17 @@
 # Delta Kernel — OnePlus 7 Series
 
-Delta Kernel is being expanded from the existing OnePlus 7T (hotdogb) base to the standard OnePlus 7 family.
+Delta Kernel is being expanded from the existing OnePlus 7T (`hotdogb`) baseline to the standard OnePlus 7 family.
 
-## Initial target matrix
+## Device matrix
 
-| Device | Codename | Status |
+| Device | Codename | Current status |
 |---|---|---|
-| OnePlus 7 | guacamoleb | Bring-up pending |
-| OnePlus 7 Pro | guacamole | Bring-up pending |
-| OnePlus 7T | hotdogb | Existing baseline; regression target |
-| OnePlus 7T Pro | hotdog | Bring-up pending |
+| OnePlus 7 | `guacamoleb` | Overlay targets wired; CI and device validation pending |
+| OnePlus 7 Pro | `guacamole` | Overlay targets wired; CI and device validation pending |
+| OnePlus 7T | `hotdogb` | Existing baseline; regression target |
+| OnePlus 7T Pro | `hotdog` | Overlay targets wired; CI and device validation pending |
 
-5G variants are intentionally out of scope for this series.
+**Codename reminder:** `hotdogb` is OnePlus 7T; `hotdog` is OnePlus 7T Pro. 5G variants are intentionally out of scope.
 
 ## Source baseline
 
@@ -19,22 +19,23 @@ Delta Kernel is being expanded from the existing OnePlus 7T (hotdogb) base to th
 - SoC family: Qualcomm SM8150
 - Starting branch: `derpfest-17-base`
 - Shared baseline defconfig: `arch/arm64/configs/vendor/sm8150-perf_defconfig`
-- Root implementation: **BakaSU** (existing integration)
+- Root implementation: **BakaSU + SUSFS** (existing branch integration)
 
 ## Root implementation policy
 
-BakaSU is the root solution in this kernel. Do not replace it with KernelSU, KernelSU-Next, or another root implementation as part of this device expansion. Preserve the existing BakaSU source, hooks, configuration, and working behavior unchanged while bringing up additional devices. Any required BakaSU-specific changes must be isolated, justified by a build/runtime failure, and tested separately.
+Preserve the existing BakaSU source, hooks, configuration, and SUSFS integration while bringing up additional devices. Do not replace the root implementation as part of this device expansion. Any required root-specific changes must be isolated, justified by a build/runtime failure, and tested separately.
 
 ## Bring-up rules
 
-1. Keep the existing hotdogb build as the known-good regression target.
-2. Preserve BakaSU; this project is not a KernelSU port.
-3. Do not assume that a shared SoC means identical board configuration.
-4. Verify each device's DTS/DTBO, panel, touch, fingerprint, camera and power configuration against its stock or known-working device tree.
-5. Keep per-device defconfig fragments where hardware requires them; do not clone the whole kernel configuration unnecessarily.
-6. Produce separate flash packages only after each device has a verified boot image and correct AnyKernel3 device checks.
-7. Never publish a device as supported based on compilation alone. Require boot and hardware validation.
+1. Keep the existing `hotdogb` build as the known-good regression target.
+2. Do not assume that a shared SoC means identical board configuration.
+3. Verify each device's DTS/DTBO, panel, touch, fingerprint, camera and power configuration against its stock or known-working device tree.
+4. Keep per-device defconfig fragments where hardware requires them; do not clone the whole kernel configuration unnecessarily.
+5. Produce separate flash packages only after each device has a verified boot image and correct AnyKernel3 device checks.
+6. Never publish a device as supported based on compilation alone. Require boot and hardware validation.
 
-## Current phase
+## Current implementation phase
 
-Repository inventory and device-tree/configuration audit. This branch is a development scaffold, not a claim that all four devices already boot.
+The branch now wires additional existing OnePlus overlay sources into their vendor-directory Makefiles and includes a dedicated DT overlay CI workflow. DTBO compilation, stock-overlay comparison, bootloader selection, and hardware validation are still pending.
+
+See [DELTA-OP7-DTS-AUDIT.md](DELTA-OP7-DTS-AUDIT.md) for the source include-chain findings and [DELTA-OP7-BRINGUP.md](DELTA-OP7-BRINGUP.md) for the implementation gates.
