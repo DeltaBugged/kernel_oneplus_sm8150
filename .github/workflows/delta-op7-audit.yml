@@ -7,7 +7,13 @@ on:
       - delta-op7-series
     paths:
       - 'README-DELTA-OP7.md'
+      - 'DELTA-OP7-DTS-AUDIT.md'
+      - 'DELTA-OP7-BRINGUP.md'
       - 'arch/arm64/configs/vendor/sm8150-perf_defconfig'
+      - 'arch/arm64/boot/dts/18857/**'
+      - 'arch/arm64/boot/dts/18865/**'
+      - 'arch/arm64/boot/dts/19801/**'
+      - 'arch/arm64/boot/dts/19863/**'
       - '.github/workflows/delta-op7-audit.yml'
 
 permissions:
@@ -15,13 +21,13 @@ permissions:
 
 jobs:
   source-audit:
-    name: Verify SM8150 baseline and BakaSU-preservation policy
+    name: Verify SM8150 baseline, device map and overlay source targets
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify baseline source and report target matrix
+      - name: Verify kernel baseline and root preservation policy
         shell: bash
         run: |
           set -euo pipefail
@@ -36,8 +42,35 @@ jobs:
             echo "Unexpected root implementation policy text"
             exit 1
           fi
-          echo "Kernel baseline: $(grep -E '^(VERSION|PATCHLEVEL|SUBLEVEL) =' Makefile | tr '\n' ' ')"
+
+      - name: Verify the four standard OnePlus 7 device identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq '| OnePlus 7 | guacamoleb |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7 Pro | guacamole |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7T | hotdogb |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7T Pro | hotdog |' README-DELTA-OP7.md
+          echo "Device map: OP7=guacamoleb, OP7 Pro=guacamole, OP7T=hotdogb, OP7T Pro=hotdog"
+
+      - name: Verify overlay sources are wired into their directory Makefiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s arch/arm64/boot/dts/18857/guacamoleb-overlay-t0.dts
+          grep -Fq 'guacamoleb-overlay-t0.dtbo' arch/arm64/boot/dts/18857/Makefile
+          for dir in 18857 18865 19801 19863; do
+            test -s "arch/arm64/boot/dts/$dir/sm8150-mtp-overlay.dts"
+            grep -Fq 'sm8150-mtp-overlay.dtbo' "arch/arm64/boot/dts/$dir/Makefile"
+          done
+          test -s arch/arm64/boot/dts/18865/sm8150-mtp-overlay-t0.dts
+          test -s arch/arm64/boot/dts/19801/sm8150-mtp-overlay-t0.dts
+          test -s arch/arm64/boot/dts/19863/sm8150-mtp-overlay-t0.dts
+          echo "Existing OP7-series overlay sources are wired to DTBO build targets."
+
+      - name: Report validation boundary
+        run: |
+          echo "Kernel baseline: Linux 4.14.357"
           echo "Shared SM8150 performance defconfig: present"
-          echo "Root implementation policy: preserve existing BakaSU"
-          printf '%s\n' guacamoleb guacamole hotdogb hotdog
-          echo "Source audit only; each device still needs DTS/DTBO and hardware validation."
+          echo "Root implementation policy: preserve existing BakaSU + SUSFS integration"
+          echo "This source audit does not claim successful DTBO compilation or device boot."
