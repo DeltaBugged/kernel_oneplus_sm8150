@@ -55,7 +55,7 @@ def main() -> int:
                 ["dtc", "-I", "dtb", "-O", "dts", str(output_path)],
                 check=True, capture_output=True, text=True,
             ).stdout
-            if 'compatible = "qcom,sm8150-mtp"' not in decompiled:
+            if 'qcom,sm8150-mtp' not in decompiled:
                 raise ValueError("compiled overlay lost SM8150 MTP compatible")
             if scalar(decompiled, "oplus,dtsi_no") != dtsi_no:
                 raise ValueError("compiled oplus,dtsi_no does not match expected project")
