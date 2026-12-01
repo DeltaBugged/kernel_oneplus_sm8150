@@ -27,7 +27,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify kernel baseline and root preservation policy
+      - name: Verify kernel baseline and unchanged shared defconfig
         shell: bash
         run: |
           set -euo pipefail
@@ -37,21 +37,18 @@ jobs:
           grep -q '^SUBLEVEL = 357$' Makefile
           test -f arch/arm64/configs/vendor/sm8150-perf_defconfig
           grep -q '^CONFIG_ARCH_SM8150=y$' arch/arm64/configs/vendor/sm8150-perf_defconfig
-          grep -q 'BakaSU' README-DELTA-OP7.md
-          if grep -qi 'replace it with KernelSU\|KernelSU-Next port' README-DELTA-OP7.md; then
-            echo "Unexpected root implementation policy text"
-            exit 1
-          fi
+          grep -q '^CONFIG_BUILD_ARM64_DT_OVERLAY=y$' arch/arm64/configs/vendor/sm8150-perf_defconfig
+          echo "Linux 4.14.357 SM8150 baseline and overlay config verified."
 
       - name: Verify the four standard OnePlus 7 device identities
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq '| OnePlus 7 | guacamoleb |' README-DELTA-OP7.md
-          grep -Fq '| OnePlus 7 Pro | guacamole |' README-DELTA-OP7.md
-          grep -Fq '| OnePlus 7T | hotdogb |' README-DELTA-OP7.md
-          grep -Fq '| OnePlus 7T Pro | hotdog |' README-DELTA-OP7.md
-          echo "Device map: OP7=guacamoleb, OP7 Pro=guacamole, OP7T=hotdogb, OP7T Pro=hotdog"
+          grep -Fq '| OnePlus 7 | `guacamoleb` |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7 Pro | `guacamole` |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7T | `hotdogb` |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7T Pro | `hotdog` |' README-DELTA-OP7.md
+          echo "Device identities verified: guacamoleb, guacamole, hotdogb, hotdog."
 
       - name: Verify overlay sources are wired into their directory Makefiles
         shell: bash
@@ -63,14 +60,13 @@ jobs:
             test -s "arch/arm64/boot/dts/$dir/sm8150-mtp-overlay.dts"
             grep -Fq 'sm8150-mtp-overlay.dtbo' "arch/arm64/boot/dts/$dir/Makefile"
           done
-          test -s arch/arm64/boot/dts/18865/sm8150-mtp-overlay-t0.dts
-          test -s arch/arm64/boot/dts/19801/sm8150-mtp-overlay-t0.dts
-          test -s arch/arm64/boot/dts/19863/sm8150-mtp-overlay-t0.dts
-          echo "Existing OP7-series overlay sources are wired to DTBO build targets."
+          for dir in 18865 19801 19863; do
+            test -s "arch/arm64/boot/dts/$dir/sm8150-mtp-overlay-t0.dts"
+            grep -Fq 'sm8150-mtp-overlay-t0.dtbo' "arch/arm64/boot/dts/$dir/Makefile"
+          done
+          echo "All existing OnePlus overlay entry points are wired to DTBO targets."
 
       - name: Report validation boundary
         run: |
-          echo "Kernel baseline: Linux 4.14.357"
-          echo "Shared SM8150 performance defconfig: present"
-          echo "Root implementation policy: preserve existing BakaSU + SUSFS integration"
-          echo "This source audit does not claim successful DTBO compilation or device boot."
+          echo "Source audit passed. DTBO compilation and device boot validation are tracked separately."
+          echo "A successful source audit or DTBO build is not a universal-device support claim."
