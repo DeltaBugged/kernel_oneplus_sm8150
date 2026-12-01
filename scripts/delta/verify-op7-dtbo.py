@@ -62,10 +62,13 @@ def main() -> int:
                 raise ValueError("compiled DTBO string table lacks SM8150 MTP compatible")
             if scalar(decompiled, "oplus,dtsi_no") != dtsi_no:
                 raise ValueError("compiled oplus,dtsi_no does not match expected project")
-            actual_pcb = (
-                scalar(decompiled, "oplus,pcb_range"),
-                int(re.search(r"oplus,pcb_range\s*=\s*<\s*\d+\s+(\d+)", decompiled).group(1)),
+            pcb_match = re.search(
+                r"\\boplus,pcb_range\\s*=\\s*<\\s*(0x[0-9a-fA-F]+|[0-9]+)\\s+(0x[0-9a-fA-F]+|[0-9]+)",
+                decompiled,
             )
+            if not pcb_match:
+                raise ValueError("missing or unparseable oplus,pcb_range property")
+            actual_pcb = tuple(int(value, 0) for value in pcb_match.groups())
             if actual_pcb != pcb:
                 raise ValueError(f"compiled PCB range {actual_pcb} != expected {pcb}")
             if model not in decompiled:
