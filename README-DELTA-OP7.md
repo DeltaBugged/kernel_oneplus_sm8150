@@ -18,16 +18,22 @@ Delta Kernel is being expanded from the existing OnePlus 7T (hotdogb) base to th
 - Kernel: Linux 4.14.357-openela
 - SoC family: Qualcomm SM8150
 - Starting branch: `derpfest-17-base`
-- Shared baseline defconfig currently confirmed in this tree: `arch/arm64/configs/vendor/sm8150-perf_defconfig`
+- Shared baseline defconfig: `arch/arm64/configs/vendor/sm8150-perf_defconfig`
+- Root implementation: **BakaSU** (existing integration)
+
+## Root implementation policy
+
+BakaSU is the root solution in this kernel. Do not replace it with KernelSU, KernelSU-Next, or another root implementation as part of this device expansion. Preserve the existing BakaSU source, hooks, configuration, and working behavior unchanged while bringing up additional devices. Any required BakaSU-specific changes must be isolated, justified by a build/runtime failure, and tested separately.
 
 ## Bring-up rules
 
 1. Keep the existing hotdogb build as the known-good regression target.
-2. Do not assume that a shared SoC means identical board configuration.
-3. Verify each device's DTS/DTBO, panel, touch, fingerprint, camera and power configuration against its stock or known-working device tree.
-4. Keep per-device defconfig fragments where hardware requires them; do not clone the whole kernel configuration unnecessarily.
-5. Produce and label separate flash packages only after each device has a verified boot image and correct AnyKernel3 device checks.
-6. Never publish a device as supported based on compilation alone. Require boot and hardware validation.
+2. Preserve BakaSU; this project is not a KernelSU port.
+3. Do not assume that a shared SoC means identical board configuration.
+4. Verify each device's DTS/DTBO, panel, touch, fingerprint, camera and power configuration against its stock or known-working device tree.
+5. Keep per-device defconfig fragments where hardware requires them; do not clone the whole kernel configuration unnecessarily.
+6. Produce separate flash packages only after each device has a verified boot image and correct AnyKernel3 device checks.
+7. Never publish a device as supported based on compilation alone. Require boot and hardware validation.
 
 ## Current phase
 
