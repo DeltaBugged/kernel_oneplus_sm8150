@@ -48,6 +48,10 @@ jobs:
           grep -Fq '| OnePlus 7 Pro | guacamole |' README-DELTA-OP7.md
           grep -Fq '| OnePlus 7T | hotdogb |' README-DELTA-OP7.md
           grep -Fq '| OnePlus 7T Pro | hotdog |' README-DELTA-OP7.md
+          grep -Fq '| OnePlus 7T | hotdogb |' DELTA-OP7-DTS-AUDIT.md
+          grep -Fq '| OnePlus 7T Pro | hotdog |' DELTA-OP7-DTS-AUDIT.md
+          grep -Fq 'OnePlus 7T: hotdogb' DELTA-OP7-BRINGUP.md
+          grep -Fq 'OnePlus 7T Pro: hotdog' DELTA-OP7-BRINGUP.md
 
           grep -Fq '"guacamoleb_sm8150.dtsi"' arch/arm64/boot/dts/18857/sm8150-mtp-overlay.dts
           grep -Fq '"guacamoleb.dtsi"' arch/arm64/boot/dts/18857/guacamoleb-overlay-t0.dts
