@@ -21,15 +21,15 @@ TARGETS = [
     ("18857", "guacamoleb-overlay-t0", "guacamoleb-overlay-t0", 18857, (12, 55), "18857"),
     ("18865", "sm8150-mtp-overlay", "sm8150-mtp-overlay", 18821, (0, 55), "18821"),
     ("18865", "sm8150-mtp-overlay-t0", "sm8150-mtp-overlay-t0", 18865, (0, 12), "18865 T0 11"),
-    ("18865", "sm8150-mtp-overlay-evt-pvt-dvt", "sm8150-mtp-overlay-evt-pvt-dvt", 18865, (12, 55), "18865"),
-    ("18865", "sm8150-mtp-overlay-evt-pvt-dvt-second", "sm8150-mtp-overlay-evt-pvt-dvt-second", 18865, (12, 55), "18865"),
-    ("19801", "sm8150-mtp-overlay", "sm8150-mtp-overlay", 19801, (12, 55), "19801"),
+    ("18865", "sm8150-mtp-overlay-evt-pvt-dvt", "sm8150-mtp-overlay-evt-pvt-dvt", 18865, (12, 43), "18865 EVT PVT DVT"),
+    ("18865", "sm8150-mtp-overlay-evt-pvt-dvt-second", "sm8150-mtp-overlay-evt-pvt-dvt-second", 18865, (43, 55), "18865 EVT PVT DVT second"),
+    ("19801", "sm8150-mtp-overlay", "sm8150-mtp-overlay", 18821, (0, 55), "18821"),
     ("19801", "sm8150-mtp-overlay-t0", "sm8150-mtp-overlay-t0", 19801, (0, 12), "19801 T0 11"),
-    ("19801", "sm8150-mtp-overlay-evt-pvt-dvt", "sm8150-mtp-overlay-evt-pvt-dvt", 19801, (12, 55), "19801"),
-    ("19863", "sm8150-mtp-overlay", "sm8150-mtp-overlay", 19863, (12, 55), "19863"),
+    ("19801", "sm8150-mtp-overlay-evt-pvt-dvt", "sm8150-mtp-overlay-evt-pvt-dvt", 19801, (12, 55), "19801 EVT PVT DVT"),
+    ("19863", "sm8150-mtp-overlay", "sm8150-mtp-overlay", 18821, (0, 55), "18821"),
     ("19863", "sm8150-mtp-overlay-t0", "sm8150-mtp-overlay-t0", 19863, (0, 12), "19863 T0 11"),
-    ("19863", "sm8150-mtp-overlay-evt-pvt-dvt", "sm8150-mtp-overlay-evt-pvt-dvt", 19863, (12, 55), "19863"),
-    ("19863", "sm8150-mtp-overlay-evt-pvt-dvt-second", "sm8150-mtp-overlay-evt-pvt-dvt-second", 19863, (12, 55), "19863"),
+    ("19863", "sm8150-mtp-overlay-evt-pvt-dvt", "sm8150-mtp-overlay-evt-pvt-dvt", 19863, (12, 43), "19863 EVT PVT DVT"),
+    ("19863", "sm8150-mtp-overlay-evt-pvt-dvt-second", "sm8150-mtp-overlay-evt-pvt-dvt-second", 19863, (43, 55), "19863 EVT PVT DVT second"),
 ]
 
 
