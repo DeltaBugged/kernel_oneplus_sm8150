@@ -63,8 +63,11 @@ jobs:
             out/arch/arm64/boot/dts/18857/guacamoleb-overlay-t0.dtbo \
             out/arch/arm64/boot/dts/18857/sm8150-mtp-overlay.dtbo \
             out/arch/arm64/boot/dts/18865/sm8150-mtp-overlay.dtbo \
+            out/arch/arm64/boot/dts/18865/sm8150-mtp-overlay-t0.dtbo \
             out/arch/arm64/boot/dts/19801/sm8150-mtp-overlay.dtbo \
-            out/arch/arm64/boot/dts/19863/sm8150-mtp-overlay.dtbo; do
+            out/arch/arm64/boot/dts/19801/sm8150-mtp-overlay-t0.dtbo \
+            out/arch/arm64/boot/dts/19863/sm8150-mtp-overlay.dtbo \
+            out/arch/arm64/boot/dts/19863/sm8150-mtp-overlay-t0.dtbo; do
             test -s "$artifact" || { echo "Missing expected overlay: $artifact"; exit 1; }
           done
           find out/arch/arm64/boot/dts/{18857,18865,19801,19863} -maxdepth 1 -name '*.dtbo' -type f -printf '%p %s bytes\n' | sort
