@@ -78,6 +78,11 @@ jobs:
 
           find out/arch/arm64/boot/dts/{18857,18865,19801,19863} -maxdepth 1 -name '*.dtbo' -type f -printf '%p %s bytes\n' | sort
 
+      - name: Validate compiled DTBO metadata against source declarations
+        run: |
+          set -euo pipefail
+          python3 scripts/delta/verify-op7-dtbo.py
+
       - name: Upload OnePlus 7-series DT overlays
         uses: actions/upload-artifact@v4
         with:
