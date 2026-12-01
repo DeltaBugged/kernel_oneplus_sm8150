@@ -1,50 +1,64 @@
 # Delta Kernel — OnePlus 7 Series DTS Audit
 
-Branch audited: `delta-op7-series`
-Base commit audited: `724b1c262dea77322976cf19bb080aaca085cbe9`
+Branch: `delta-op7-series`
 
-## Scope
+## Device identity (verified against the source include chains)
 
-This is a source-tree inventory only. It does not claim that any additional device boots, and it does not change the existing hotdogb build.
+| Device | Codename | Vendor DTS source area |
+|---|---|---|
+| OnePlus 7 | `guacamoleb` | `18857` |
+| OnePlus 7 Pro | `guacamole` | `18865`, `19801`, `19863` |
+| OnePlus 7T | `hotdogb` | `18865`, `19863` |
+| OnePlus 7T Pro | `hotdog` | `19801` |
+
+This mapping is important: **hotdogb is the OnePlus 7T; hotdog is the OnePlus 7T Pro.** The existing README matrix uses this mapping.
 
 ## Confirmed source layout
 
-The kernel's `arch/arm64/boot/dts/Makefile` includes all five vendor directories:
+The kernel's `arch/arm64/boot/dts/Makefile` includes the vendor directories used by the OnePlus sources:
 
-- `18821`
 - `18857`
 - `18865`
 - `19801`
 - `19863`
 
-The following OnePlus-family device include files are present in the source tree:
+Device-specific overlay entry points and their include chains found in the repository:
 
-| Directory | Device DTSI files found |
-|---|---|
-| `18857` | `guacamole.dtsi`, `guacamoleb.dtsi`, `guacamoleb_sm8150.dtsi`, `guacamoleb_t0.dtsi`, `guacamole_sm8150.dtsi`, `guacamole_t0.dtsi` |
-| `18865` | `guacamole.dtsi`, `hotdogb.dtsi`, `hotdogb_sm8150.dtsi`, `hotdogb_t0.dtsi`, `guacamole_sm8150.dtsi`, `guacamole_t0.dtsi` |
-| `19801` | `guacamole.dtsi`, `hotdog.dtsi`, `hotdog_sm8150.dtsi`, `hotdog_t0.dtsi`, `guacamole_sm8150.dtsi`, `guacamole_t0.dtsi` |
-| `19863` | `guacamole.dtsi`, `hotdogb.dtsi`, `hotdogb_sm8150.dtsi`, `hotdogb_t0.dtsi`, `guacamole_sm8150.dtsi`, `guacamole_t0.dtsi` |
+| Device | Overlay source | Device include chain |
+|---|---|---|
+| OnePlus 7 | `18857/guacamoleb-overlay-t0.dts` and `18857/sm8150-mtp-overlay.dts` | `guacamoleb_sm8150.dtsi`, `guacamoleb.dtsi`, `guacamoleb_t0.dtsi` |
+| OnePlus 7 Pro | `sm8150-mtp-overlay.dts` in `18865`, `19801`, `19863` | `guacamole.dtsi`, `guacamole_sm8150.dtsi`, `guacamole_t0.dtsi` |
+| OnePlus 7T | `sm8150-mtp-overlay-t0.dts` and EVT/PVT/DVT variants in `18865` and `19863` | `hotdogb_sm8150.dtsi`, `hotdogb.dtsi`, revision-specific include |
+| OnePlus 7T Pro | `sm8150-mtp-overlay-t0.dts` and EVT/PVT/DVT source in `19801` | `hotdog.dtsi`, `hotdog_sm8150.dtsi`, revision-specific include |
 
-Additional camera include files are present for guacamoleb, hotdog, and hotdogb variants. The guacamoleb overlay source `18857/guacamoleb-overlay-t0.dts` is also present.
+The overlay entry points use the shared SM8150 MTP base and have the Qualcomm SM8150 MTP compatible string. They are vendor DT overlays, not proof of a complete device boot configuration by themselves.
 
-## Important build-system finding
+## Build-system changes made
 
-The per-directory Makefiles inspected in `18857`, `18865`, `19801`, and `19863` list generic SM8150 MTP DTB/DTBO targets. They do not list device-named guacamole/hotdog DTB or DTBO targets.
+The per-directory Makefiles previously omitted existing overlay source files. The following existing sources are now listed as DTBO targets:
 
-The device-specific files found above are primarily `.dtsi` include fragments, not standalone device entry-point `.dts` files. Therefore, their presence alone does not establish that the correct device tree is compiled or packaged.
+- `18857`: added `guacamoleb-overlay-t0.dtbo`
+- `18865`: added `sm8150-mtp-overlay.dtbo`
+- `19801`: added `sm8150-mtp-overlay.dtbo`
+- `19863`: added `sm8150-mtp-overlay.dtbo`
 
-## Next required work
+The existing base-DTB associations were retained and applied to these added overlays. No device DTSI contents, shared defconfig, root implementation, or working hotdogb runtime code were changed in this step.
 
-1. Trace the exact stock/known-working device-tree entry points and their include chains for each codename.
-2. Compare panel, touch, fingerprint, camera, PMIC, GPIO, NFC, and power nodes per device.
-3. Identify which DTB/DTBO artifacts the current DerpFest 17 build actually packages for the hotdogb baseline.
-4. Add only verified device entry points and build targets; do not repurpose generic MTP targets.
-5. Keep the current baseline configuration and its known-good output unchanged until a separate build validates.
+## Remaining engineering work
+
+1. Compile all four overlay areas and inspect the resulting DTBO artifacts.
+2. Compare each overlay against the exact stock/known-working vendor DTBO for its hardware revision.
+3. Verify panel, touch, fingerprint, camera, PMIC, GPIO, NFC, thermal and power nodes.
+4. Audit the ROM's DTB/DTBO packaging and bootloader selection path; confirm these built overlays are actually selected on each device.
+5. Only then create per-device AnyKernel3 packages with strict device checks.
+6. Boot-test each device and validate all major hardware. Keep hotdogb as the regression baseline.
 
 ## Validation status
 
-- Source inventory: complete for the directories listed above.
-- Device-specific DTS entry-point and include-chain audit: pending.
-- DTB/DTBO build and packaging audit: pending.
-- Hardware boot validation: pending for additional devices.
+- Source include-chain inventory: completed for the files listed above.
+- Missing existing overlay Makefile entries: added.
+- DTBO compilation on CI: pending.
+- Stock overlay equivalence and bootloader selection: pending.
+- Hardware boot validation: pending.
+
+**Do not treat the branch or any generated artifact as universal-device support until the pending checks pass.**
