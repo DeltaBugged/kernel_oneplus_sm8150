@@ -44,12 +44,18 @@ def main() -> int:
     syn_make = read("drivers/input/touchscreen/oplus_touchscreen/Synaptics/Makefile")
     s3706_make = read("drivers/input/touchscreen/oplus_touchscreen/Synaptics/S3706/Makefile")
     s3706_kconfig = read("drivers/input/touchscreen/oplus_touchscreen/Synaptics/S3706/Kconfig")
+    samsung_make = read("drivers/input/touchscreen/oplus_touchscreen/Samsung/Makefile")
+    samsung_s6_make = read("drivers/input/touchscreen/oplus_touchscreen/Samsung/S6SY761/Makefile")
+    samsung_s6_kconfig = read("drivers/input/touchscreen/oplus_touchscreen/Samsung/S6SY761/Kconfig")
     require(top_make, r"obj-\$\(CONFIG_TOUCHPANEL_OPLUS\)\s+\+= oplus_touchscreen/", "touchscreen Makefile")
     require(op_make, r"obj-\$\(CONFIG_TOUCHPANEL_SYNAPTICS\)\s+\+= Synaptics/", "OPlus touchscreen Makefile")
     require(syn_make, r"obj-\$\(CONFIG_TOUCHPANEL_SYNAPTICS_S3706\)\s+\+= S3706/", "Synaptics Makefile")
     require(s3706_make, r"obj-\$\(CONFIG_TOUCHPANEL_SYNAPTICS_S3706\)\s+\+= synaptics_drivers_s3706\.o", "S3706 Makefile")
     require(s3706_kconfig, r"config TOUCHPANEL_SYNAPTICS_S3706", "S3706 Kconfig")
-    checks.append("S3706 Kconfig and Makefile build chain is connected")
+    require(samsung_make, r"obj-\\$\\(CONFIG_TOUCHPANEL_SAMSUNG_S6SY761\\)\\s+\\+= S6SY761/", "Samsung touchscreen Makefile")
+    require(samsung_s6_make, r"obj-\\$\\(CONFIG_TOUCHPANEL_SAMSUNG_S6SY761\\)\\s+\\+= sec_drivers_s6sy761\\.o", "Samsung S6SY761 Makefile")
+    require(samsung_s6_kconfig, r"config TOUCHPANEL_SAMSUNG_S6SY761", "Samsung S6SY761 Kconfig")
+    checks.append("Synaptics S3706 and Samsung S6SY761 Kconfig/Makefile build chains are connected")
 
     # Project 18857 and 18865 declare Synaptics S3706 with distinct board
     # coordinates, GPIOs and project IDs; preserve those differences.
