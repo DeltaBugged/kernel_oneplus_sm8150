@@ -72,7 +72,7 @@ def main() -> int:
     )
     for label, overlay, camera in camera_selections:
         include(overlay, camera)
-        require(read(f"arch/arm64/boot/dts/{overlay.split('/')[5]}/{camera}"), r"qcom,camera-flash", f"{label} camera DTS")
+        require(read(f"arch/arm64/boot/dts/{overlay.split('/')[4]}/{camera}"), r"qcom,camera-flash", f"{label} camera DTS")
         checks.append(f"{label}: overlay selects {camera}")
 
     # Confirm the selected camera files contain sensor/CCI/EEPROM wiring,
