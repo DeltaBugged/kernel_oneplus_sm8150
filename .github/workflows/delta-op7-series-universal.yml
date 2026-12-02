@@ -227,7 +227,7 @@ jobs:
             "fs/open.c:ksu_handle_faccessat" \
             "fs/stat.c:ksu_handle_stat" \
             "fs/stat.c:ksu_handle_vfs_fstat" \
-            "fs/read_write.c:ksu_handle_sys_read(fd)" \
+            "fs/read_write.c:ksu_handle_sys_read(fd, &buf, &count)" \
             "drivers/input/input.c:ksu_handle_input_handle_event" \
             "kernel/reboot.c:ksu_handle_sys_reboot" \
             "kernel/sys.c:ksu_handle_setresuid" \
