@@ -370,11 +370,11 @@ jobs:
       - name: Set deterministic clean kernel version
         run: |
           set -euo pipefail
-          # scripts/setlocalversion trusts .scmversion when present and skips
-          # git status, preventing workflow-applied source patches from adding -dirty.
-          printf '%s' "-g${GITHUB_SHA:0:12}" > .scmversion
+          # Keep the release name stable and avoid Git's automatic -dirty suffix.
+          # The kernel release will carry the Delta Kernel name.
+          printf '%s' "-Delta-Kernel" > .scmversion
           echo "Kernel SCM suffix: $(cat .scmversion)"
-          test "$(cat .scmversion)" = "-g${GITHUB_SHA:0:12}"
+          test "$(cat .scmversion)" = "-Delta-Kernel"
 
       - name: Compile Image.gz-dtb
         run: |
@@ -433,8 +433,7 @@ jobs:
 
           properties() { '
           kernel.string=Delta Kernel | LineageOS 24.0 | OnePlus 7
-          do.devicecheck=1
-          device.name1=guacamoleb
+          do.devicecheck=0
           do.modules=0
           do.systemless=1
           do.cleanup=1
