@@ -107,23 +107,52 @@ for i in "${patch_files[@]}"; do
         ;;
     ## read_write.c
     fs/read_write.c)
-        sed -i '/SYSCALL_DEFINE3(read,/i #ifdef CONFIG_KSU\nextern struct static_key_true ksu_is_init_rc_hook_enabled;\nextern __attribute__((cold)) int ksu_handle_sys_read(unsigned int fd);\n#endif' fs/read_write.c
-        if grep -q "ksys_read" "fs/read_write.c" >/dev/null 2>&1; then
-            sed -i '/return ksys_read(fd, buf, count);/i #ifdef CONFIG_KSU\n\tif (static_branch_unlikely(\&ksu_is_init_rc_hook_enabled))\n\t\tksu_handle_sys_read(fd);\n#endif' fs/read_write.c
-        else
-            sed -i '0,/if (f\.file) {/{s/if (f\.file) {/\n#ifdef CONFIG_KSU\n\tif (static_branch_unlikely(\&ksu_is_init_rc_hook_enabled))\n\t\tksu_handle_sys_read(fd);\n#endif\n\tif (f.file) {/}' fs/read_write.c
-        fi
+        # Use a structural edit: this kernel implements read() directly with
+        # SYSCALL_DEFINE3 and has no ksys_read() call to hook.
+        python3 - <<'PY'
+from pathlib import Path
+import re
 
-        if grep -q "ksu_init_rc_hook" "fs/read_write.c"; then
-            echo "[+] fs/read_write.c Patched!"
-            echo "[+] Count: $(grep -c "ksu_init_rc_hook" "fs/read_write.c")"
-        elif grep -q "ksu_handle_sys_read" "fs/read_write.c"; then
-            echo "[+] fs/read_write.c Patched!"
-            echo "[+] Count: $(grep -c "ksu_handle_sys_read" "fs/read_write.c")"
-        else
-            echo "[-] fs/read_write.c patch failed for unknown reasons, please provide feedback in time."
-        fi
+p = Path("fs/read_write.c")
+s = p.read_text()
+decl = """#ifdef CONFIG_KSU
+extern struct static_key_true ksu_is_init_rc_hook_enabled;
+extern __attribute__((cold)) int ksu_handle_sys_read(unsigned int fd, char __user **buf_ptr, size_t *count_ptr);
+#endif
 
+"""
+if "ksu_handle_sys_read(fd, &buf, &count);" not in s:
+    # Put the declaration immediately before this tree's read syscall.
+    if "ksu_handle_sys_read(unsigned int fd" not in s:
+        pattern = r"(SYSCALL_DEFINE3\(read,\s*unsigned int,\s*fd,\s*char __user \*,\s*buf,\s*size_t,\s*count\)\s*\{)"
+        s, n = re.subn(pattern, decl + r"\1", s, count=1)
+        if n != 1:
+            raise SystemExit("Could not locate the Linux 4.14 read syscall declaration")
+    # Insert the hook once, at the start of read(), before fd/file handling.
+    # Match only horizontal whitespace after the initializer. Using \s*
+    # here also consumes the following newline/indentation, preserving a
+    # tab-only blank line that makes git diff --check fail.
+    pattern = r"(SYSCALL_DEFINE3\(read,[\s\S]*?ssize_t ret = -EBADF;[ \t]*)"
+    call = """\n#ifdef CONFIG_KSU
+\tif (static_branch_unlikely(&ksu_is_init_rc_hook_enabled))
+\t\tksu_handle_sys_read(fd, &buf, &count);
+#endif
+"""
+    s, n = re.subn(pattern, lambda m: m.group(1).rstrip(" \t") + call, s, count=1)
+    if n != 1:
+        raise SystemExit("Could not insert the KernelSU read hook into SYSCALL_DEFINE3(read)")
+if s.count("ksu_handle_sys_read(fd, &buf, &count);") != 1:
+    raise SystemExit("Expected exactly one active ksu_handle_sys_read() call")
+# Remove whitespace-only lines left behind by the original kernel source or
+# the inserted hook so the workflow's final git diff --check stays clean.
+s = re.sub(r"(?m)^[ \\t]+$", "", s)
+p.write_text(s)
+PY
+        grep -Fq 'ksu_handle_sys_read(fd, &buf, &count);' fs/read_write.c || {
+            echo "[-] fs/read_write.c read hook insertion failed"
+            exit 1
+        }
+        echo "[+] fs/read_write.c read hook inserted and verified."
         echo "======================================"
         ;;
     ## stat.c
@@ -142,7 +171,6 @@ for i in "${patch_files[@]}"; do
 
         if grep -q "static int filename_lookup" "fs/namei.c" >/dev/null 2>&1; then
             if grep -q "unsigned int lookup_flags = 0" "fs/stat.c" >/dev/null 2>&1; then
-                echo "1"
                 sed -i '/unsigned int lookup_flags = 0;/a\#ifdef CONFIG_KSU_SUSFS\n\tstruct filename *fname = NULL;\n\textern int filename_lookup(int dfd, struct filename *name, unsigned flags,\n\t\t\t\t\tstruct path *path, struct path *root);\n#endif\n' fs/stat.c
             else
                 sed -i '/unsigned int lookup_flags = LOOKUP_FOLLOW | LOOKUP_AUTOMOUNT;/a\#ifdef CONFIG_KSU_SUSFS\n\tstruct filename *fname = NULL;\n\textern int filename_lookup(int dfd, struct filename *name, unsigned flags,\n\t\t\t\t\tstruct path *path, struct path *root);\n#endif\n' fs/stat.c
@@ -157,9 +185,85 @@ for i in "${patch_files[@]}"; do
 
         fi
 
-        sed -i '/error = user_path_at(dfd, filename, lookup_flags, \&path);/i\#ifdef CONFIG_KSU_SUSFS\n\tfname = getname_flags(filename, lookup_flags, NULL);\n\n\tif (likely(susfs_is_current_proc_no_su()))\n\t\tgoto orig_flow;\n\n\tif (static_branch_likely(\&ksu_su_compat_enabled)) {\n\t\tif (unlikely(__ksu_is_allow_uid_for_current(current_uid().val)))\n\t\t\tksu_handle_stat(\&dfd, \&fname, \&flags);\n\t}\n\norig_flow:\n\terror = filename_lookup(dfd, fname, lookup_flags, \&path, NULL);\n\t\/\/ no putname(fname) here as filename_lookup() has it done for us already;\n#else' fs/stat.c
+        sed -i '/error = user_path_at(dfd, filename, lookup_flags, \&path);/i\#ifdef CONFIG_KSU_SUSFS\n\tfname = getname_flags(filename, lookup_flags, NULL);\n\n\tif (likely(susfs_is_current_proc_no_su()))\n\t\tgoto orig_flow;\n\n\tif (static_branch_likely(\&ksu_su_compat_enabled)) {\n\t\tif (unlikely(__ksu_is_allow_uid_for_current(current_uid().val)))\n\t}\n\norig_flow:\n\terror = filename_lookup(dfd, fname, lookup_flags, \&path, NULL);\n\t\/\/ no putname(fname) here as filename_lookup() has it done for us already;\n#else' fs/stat.c
+
+        if grep -q "vfs_statx" "fs/stat.c"; then
+            sed -i '/if (unlikely(__ksu_is_allow_uid_for_current(current_uid().val)))/a\\t\t\tksu_handle_stat(\&dfd, \&fname, \&flags);' fs/stat.c
+        else
+            sed -i '/if (unlikely(__ksu_is_allow_uid_for_current(current_uid().val)))/a\\t\t\tksu_handle_stat(\&dfd, \&fname, \&flag);' fs/stat.c
+        fi
+
         sed -i '/error = user_path_at(dfd, filename, lookup_flags, \&path);/a\#endif' fs/stat.c
         sed -i '/fdput(f);/i\#ifdef CONFIG_KSU_SUSFS\n\t\tif (static_branch_unlikely(\&ksu_is_init_rc_hook_enabled))\n\t\t\tksu_handle_vfs_fstat(fd, \&stat->size);\n#endif \/\/ #ifdef CONFIG_KSU_SUSFS\n' fs/stat.c
+
+        # BakaSU's manual-hook checker also requires syscall return hooks.
+        # Patch the actual newfstat/fstat64 syscall bodies, preserving SUSFS hooks.
+        python3 - <<'PY'
+from pathlib import Path
+
+p = Path("fs/stat.c")
+s = p.read_text()
+decl_anchor = "#if !defined(__ARCH_WANT_STAT64) || defined(__ARCH_WANT_SYS_NEWFSTATAT)"
+decl = """#ifdef CONFIG_KSU
+extern void ksu_handle_newfstat_ret(unsigned int *fd, struct stat __user **statbuf_ptr);
+#if defined(__ARCH_WANT_STAT64) || defined(__ARCH_WANT_COMPAT_STAT64)
+extern void ksu_handle_fstat64_ret(unsigned long *fd, struct stat64 __user **statbuf_ptr);
+#endif
+#endif
+
+"""
+if "extern void ksu_handle_newfstat_ret(" not in s:
+    if s.count(decl_anchor) != 1:
+        raise SystemExit("Could not find unique stat syscall declaration anchor")
+    s = s.replace(decl_anchor, decl + decl_anchor, 1)
+
+def add_return_hook(source, syscall, hook):
+    start = source.find(syscall)
+    if start < 0:
+        raise SystemExit(f"Could not find {syscall}")
+    end = source.find("\n}", start)
+    if end < 0:
+        raise SystemExit(f"Could not find end of {syscall}")
+    block = source[start:end]
+    if hook in block:
+        return source
+    needle = "\treturn error;"
+    if block.count(needle) != 1:
+        raise SystemExit(f"Could not find unique return in {syscall}")
+    insertion = f"""#ifdef CONFIG_KSU
+\t{hook}
+#endif
+\treturn error;"""
+    block = block.replace(needle, insertion, 1)
+    return source[:start] + block + source[end:]
+
+s = add_return_hook(
+    s,
+    "SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)",
+    "ksu_handle_newfstat_ret(&fd, &statbuf);"
+)
+s = add_return_hook(
+    s,
+    "SYSCALL_DEFINE2(fstat64, unsigned long, fd, struct stat64 __user *, statbuf)",
+    "ksu_handle_fstat64_ret(&fd, &statbuf);"
+)
+for required in (
+    "ksu_handle_newfstat_ret(&fd, &statbuf);",
+    "ksu_handle_fstat64_ret(&fd, &statbuf);",
+):
+    if s.count(required) != 1:
+        raise SystemExit(f"Expected exactly one {required}")
+p.write_text(s)
+PY
+
+        grep -Fq 'ksu_handle_newfstat_ret(&fd, &statbuf);' fs/stat.c || {
+            echo "[-] fs/stat.c newfstat return hook insertion failed"
+            exit 1
+        }
+        grep -Fq 'ksu_handle_fstat64_ret(&fd, &statbuf);' fs/stat.c || {
+            echo "[-] fs/stat.c fstat64 return hook insertion failed"
+            exit 1
+        }
 
         if grep -q "ksu_handle_stat" "fs/stat.c"; then
             echo "[+] fs/stat.c Patched!"
