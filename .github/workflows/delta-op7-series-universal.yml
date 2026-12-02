@@ -25,10 +25,29 @@ jobs:
           ref: ${{ github.ref_name }}
           fetch-depth: 1
 
+      # Keep downloaded .deb files between workflow runs. Ubuntu runner images
+      # otherwise purge APT archives automatically after each install.
+      - name: Cache APT package downloads
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: apt-ubuntu-24.04-delta-kernel-clang14-v1
+          restore-keys: |
+            apt-ubuntu-24.04-delta-kernel-clang14-
+
       - name: Install build dependencies and Clang
         run: |
+          set -euo pipefail
+          # Disable the runner's automatic APT archive cleanup so the cache
+          # action can preserve downloaded packages for the next build.
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
           sudo apt-get update
-          sudo apt-get install -y bc bison flex build-essential cpio curl libssl-dev libelf-dev python3 zip unzip clang-14 lld-14 llvm-14 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi device-tree-compiler
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex build-essential cpio curl libssl-dev libelf-dev \
+            python3 zip unzip clang-14 lld-14 llvm-14 \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi \
+            device-tree-compiler
 
       - name: Link LLVM 14 tool names expected by this kernel
         run: |
