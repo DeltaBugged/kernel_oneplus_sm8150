@@ -186,13 +186,22 @@ jobs:
           dump_boot;
           write_boot;
           EOF
+          # The deliverable ZIP is written outside the AnyKernel source directory.
+          # Exclude ZIP files from the source tree so no archive is nested inside it.
+          if find anykernel -type f -name '*.zip' -print -quit | grep -q .; then
+            echo 'ERROR: unexpected ZIP found in AnyKernel source directory'
+            exit 1
+          fi
           (
             cd anykernel
             zip -r9 "$GITHUB_WORKSPACE/delta-kernel-op7-series-universal.zip" . -x '.git/*' 'README.md' '*placeholder' '*.zip' '**/*.zip'
           )
           test -s "$GITHUB_WORKSPACE/delta-kernel-op7-series-universal.zip"
-          if unzip -Z1 "$GITHUB_WORKSPACE/delta-kernel-op7-series-universal.zip" | grep -Eiq '(^|/)[^/]+\\.zip
-
+          if unzip -Z1 "$GITHUB_WORKSPACE/delta-kernel-op7-series-universal.zip" | grep -Eiq '\.zip$'; then
+            echo 'ERROR: nested ZIP found inside the AnyKernel3 package'
+            exit 1
+          fi
+          unzip -l "$GITHUB_WORKSPACE/delta-kernel-op7-series-universal.zip"
       - name: Upload universal AnyKernel3 ZIP
         uses: actions/upload-artifact@v4
         with:
