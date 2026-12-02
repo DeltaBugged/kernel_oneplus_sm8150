@@ -46,6 +46,81 @@ jobs:
           test "$(git -C KernelSU rev-parse HEAD)" = "${BAKASU_COMMIT}"
           test -L drivers/kernelsu
           test "$(readlink drivers/kernelsu)" = "../KernelSU/kernel"
+          # Linux 4.14 + Clang LTO can leave the init.rc static-key
+          # jump-table relocation without its key symbol. Keep this one
+          # runtime gate as a normal bool on 4.14; newer kernels retain
+          # BakaSU's static-key implementation.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("KernelSU/kernel/runtime/ksud_integration.c")
+          s = p.read_text()
+          old = "#if defined(CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK) && defined(KSU_COMPAT_USE_STATIC_KEY)"
+          new = old + " && LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0)"
+          if s.count(old) != 1:
+              raise SystemExit("Expected exactly one BakaSU init.rc static-key selector")
+          s = s.replace(old, new, 1)
+          if new not in s or "bool ksu_init_rc_hook __read_mostly = true;" not in s:
+              raise SystemExit("Linux 4.14 init.rc bool fallback was not selected")
+          p.write_text(s)
+          print("Linux 4.14: using bool init.rc hook gate (avoids unresolved LTO jump-table key)")
+          PY
+
+          # BakaSU's LSM init.rc hook must use the same gate that the
+          # runtime selected. With SUSFS enabled, runtime defines
+          # ksu_is_init_rc_hook_enabled (not ksu_init_rc_hook).
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("KernelSU/kernel/hook/lsm_hooks.c")
+          s = p.read_text()
+          s = s.replace(
+              "#include <linux/init.h>\n",
+              "#include <linux/init.h>\n#include <linux/jump_label.h>\n",
+              1
+          )
+          old = """#ifdef KSU_COMPAT_USE_STATIC_KEY
+          extern struct static_key_true ksu_init_rc_hook;
+          #else
+          extern bool ksu_init_rc_hook __read_mostly;
+          #endif"""
+          new = """#ifdef CONFIG_KSU_SUSFS
+          extern struct static_key_true ksu_is_init_rc_hook_enabled;
+          #define ksu_initrc_hook_active() static_branch_unlikely(&ksu_is_init_rc_hook_enabled)
+          #elif defined(KSU_COMPAT_USE_STATIC_KEY) && LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0)
+          extern struct static_key_true ksu_init_rc_hook;
+          #define ksu_initrc_hook_active() static_branch_unlikely(&ksu_init_rc_hook)
+          #else
+          extern bool ksu_init_rc_hook __read_mostly;
+          #define ksu_initrc_hook_active() unlikely(ksu_init_rc_hook)
+          #endif"""
+          if s.count(old) != 1:
+              raise SystemExit("Could not uniquely locate BakaSU init.rc LSM gate declaration")
+          s = s.replace(old, new, 1)
+          old_call = """#ifdef KSU_COMPAT_USE_STATIC_KEY
+              if (static_branch_unlikely(&ksu_init_rc_hook))
+                  ksu_handle_initrc(file);
+          #else
+              if (unlikely(ksu_init_rc_hook))
+                  ksu_handle_initrc(file);
+              else {
+          #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0) && !defined(KSU_COMPAT_HAS_LIST_OF_LSM_HOOKS)
+                  // 4.2- always don't have static key
+                  // static key since 4.3
+                  // there really unregister file_permission
+                  stop_machine(ksu_unregister_file_permission, NULL, NULL);
+          #endif
+              }
+          #endif"""
+          new_call = """    if (ksu_initrc_hook_active())
+                    ksu_handle_initrc(file);"""
+          if s.count(old_call) != 1:
+              raise SystemExit("Could not uniquely locate complete BakaSU init.rc LSM gate block")
+          s = s.replace(old_call, new_call, 1)
+          if "ksu_is_init_rc_hook_enabled" not in s or "ksu_initrc_hook_active()" not in s:
+              raise SystemExit("SUSFS-aware init.rc LSM gate patch did not apply")
+          p.write_text(s)
+          print("BakaSU LSM init.rc hook now uses SUSFS runtime static key when SUSFS is enabled")
+          PY
+
           grep -Fq 'obj-$(CONFIG_KSU) += kernelsu/' drivers/Makefile
           grep -Fq 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig
           grep -Fq 'config KSU_MANUAL_HOOK' KernelSU/kernel/Kconfig
@@ -152,7 +227,7 @@ jobs:
             "fs/open.c:ksu_handle_faccessat" \
             "fs/stat.c:ksu_handle_stat" \
             "fs/stat.c:ksu_handle_vfs_fstat" \
-            "fs/read_write.c:ksu_handle_sys_read(fd, &buf, &count)" \
+            "fs/read_write.c:ksu_handle_sys_read(fd)" \
             "drivers/input/input.c:ksu_handle_input_handle_event" \
             "kernel/reboot.c:ksu_handle_sys_reboot" \
             "kernel/sys.c:ksu_handle_setresuid" \
@@ -160,6 +235,15 @@ jobs:
             IFS=: read -r file symbol <<< "$spec"
             grep -Fq "$symbol" "$file" || { echo "ERROR: missing hook $symbol in $file"; exit 1; }
           done
+          # BakaSU uses its built-in LSM task_fix_setuid hook on Linux 4.14.
+          grep -Fq 'LSM_HOOK_INIT(task_fix_setuid, ksu_task_fix_setuid)' KernelSU/kernel/hook/lsm_hooks.c || {
+            echo "ERROR: BakaSU task_fix_setuid LSM hook is missing"; exit 1;
+          }
+          grep -Fq 'ksu_lsm_hook_built_in_init();' KernelSU/kernel/core/init.c || {
+            echo "ERROR: BakaSU built-in LSM hook initialization is missing"; exit 1;
+          }
+          echo "BakaSU automatic setuid LSM hook registration verified."
+
           grep -Fq '#define SUSFS_VERSION "v2.4.0"' include/linux/susfs.h
           test -s fs/susfs.c
           test -s include/linux/susfs.h
