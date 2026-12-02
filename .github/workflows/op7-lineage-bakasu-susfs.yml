@@ -371,11 +371,35 @@ jobs:
       - name: Set deterministic clean kernel version
         run: |
           set -euo pipefail
-          # Keep the release name stable and avoid Git's automatic -dirty suffix.
-          # The kernel release will carry the Delta Kernel name.
+          # With O=out, Linux 4.14 reads .scmversion from the object tree
+          # (out/), not just from the source checkout root.
           printf '%s' "-Delta-Kernel" > .scmversion
-          echo "Kernel SCM suffix: $(cat .scmversion)"
+          printf '%s' "-Delta-Kernel" > out/.scmversion
+
+          # Drop any release string cached before the SCM override was staged.
+          rm -f include/config/kernel.release out/include/config/kernel.release
+
+          echo "Source SCM suffix: $(cat .scmversion)"
+          echo "Object SCM suffix: $(cat out/.scmversion)"
           test "$(cat .scmversion)" = "-Delta-Kernel"
+          test "$(cat out/.scmversion)" = "-Delta-Kernel"
+
+          # Force Kbuild to regenerate the release and fail if dirty/hash data remains.
+          make -s ARCH=arm64 O=out kernelrelease
+          RELEASE="$(cat out/include/config/kernel.release)"
+          echo "Kernel release: ${RELEASE}"
+          case "${RELEASE}" in
+            *dirty*|*-g[0-9a-f]*)
+              echo "ERROR: SCM suffix still contains dirty/hash metadata"
+              exit 1
+              ;;
+          esac
+          case "${RELEASE}" in
+            *-Delta-Kernel) ;;
+            *) echo "ERROR: Delta-Kernel suffix missing"; exit 1 ;;
+          esac
+          echo "Verified clean Delta Kernel release: ${RELEASE}"
+          echo "Kernel release: ${RELEASE}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compile Image.gz-dtb
         run: |
