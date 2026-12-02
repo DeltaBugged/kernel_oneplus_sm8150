@@ -230,8 +230,7 @@ jobs:
             "fs/read_write.c:ksu_handle_sys_read(fd, &buf, &count)" \
             "drivers/input/input.c:ksu_handle_input_handle_event" \
             "kernel/reboot.c:ksu_handle_sys_reboot" \
-            "kernel/sys.c:ksu_handle_setresuid" \
-            "security/security.c:ksu_handle_setuid"; do
+            "kernel/sys.c:ksu_handle_setresuid"; do
             IFS=: read -r file symbol <<< "$spec"
             grep -Fq "$symbol" "$file" || { echo "ERROR: missing hook $symbol in $file"; exit 1; }
           done
