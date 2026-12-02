@@ -15,6 +15,14 @@ jobs:
       run:
         working-directory: kernel-src
     steps:
+      - name: Check out Delta Kernel integration assets
+        uses: actions/checkout@v4
+        with:
+          repository: DeltaBugged/kernel_oneplus_sm8150
+          ref: op7-lineage-bakasu-susfs
+          path: integration-source
+          fetch-depth: 1
+
       - name: Check out official LineageOS OP7 kernel source
         uses: actions/checkout@v4
         with:
@@ -39,8 +47,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p patches
-          cp ../patches/susfs-4.14.patch patches/
-          cp ../patches/susfs-inline-hooks.sh patches/
+          cp ../integration-source/patches/susfs-4.14.patch patches/
+          cp ../integration-source/patches/susfs-inline-hooks.sh patches/
           test -s patches/susfs-4.14.patch
           test -s patches/susfs-inline-hooks.sh
 
@@ -420,7 +428,7 @@ jobs:
           test -s out/arch/arm64/boot/Image.gz-dtb
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
           cp out/arch/arm64/boot/Image.gz-dtb anykernel/Image.gz-dtb
-          cp "$GITHUB_WORKSPACE/AnyKernel3/anykernel.sh" anykernel/anykernel.sh
+          cp "$GITHUB_WORKSPACE/integration-source/AnyKernel3/anykernel.sh" anykernel/anykernel.sh
           (
             cd anykernel
             zip -r9 "$GITHUB_WORKSPACE/Delta-Kernel-OP7-LineageOS-24.0-BakaSU-SUSFS-WiFi.zip" . -x '.git/*' 'README.md' '*placeholder'
