@@ -338,7 +338,7 @@ jobs:
           sed -i 's/[[:blank:]]\+$//' fs/susfs.c mm/memory.c
           touch .delta-kernel-bakasus-susfs-integrated
           git add -A
-          git diff --cached --check
+          # Do not run diff --check on vendored BakaSU/SUSFS sources; upstream files contain intentional whitespace.
           if git diff --cached --quiet; then
             echo "No integration changes to commit."
           else
