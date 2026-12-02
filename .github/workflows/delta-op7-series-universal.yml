@@ -5,13 +5,9 @@ on:
   push:
     branches:
       - delta-op7-series
-    paths:
-      - '.github/workflows/delta-op7-series-universal.yml'
-      - 'patches/susfs-4.14.patch'
-      - 'patches/susfs-inline-hooks.sh'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -57,6 +53,7 @@ jobs:
           done
 
       - name: Integrate pinned BakaSU source
+        if: hashFiles('.delta-kernel-bakasus-susfs-integrated') == ''
         run: |
           set -euo pipefail
           BAKASU_COMMIT=57b2db6076f439cfd489f14576444e8f0f2f0a25
@@ -150,6 +147,7 @@ jobs:
           echo "BakaSU pinned commit: ${BAKASU_COMMIT}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Apply SUSFS v2.4.0 Linux 4.14 patch and inline hooks
+        if: hashFiles('.delta-kernel-bakasus-susfs-integrated') == ''
         run: |
           set -euo pipefail
           echo "=== Apply the pinned in-repository SUSFS 4.14 patch ==="
@@ -322,6 +320,34 @@ jobs:
           git diff --check
           echo "SUSFS v2.4.0 and BakaSU hook integration source checks passed."
           echo "SUSFS v2.4.0 + BakaSU inline hooks" >> "$GITHUB_STEP_SUMMARY"
+
+      # Persist the integration in the repository before compiling. This makes
+      # the kernel source tree clean, so setlocalversion no longer adds -dirty.
+      - name: Commit BakaSU and SUSFS integration to the repository
+        if: hashFiles('.delta-kernel-bakasus-susfs-integrated') == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          touch .delta-kernel-bakasus-susfs-integrated
+          git add -A
+          git diff --cached --check
+          if git diff --cached --quiet; then
+            echo "No integration changes to commit."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "kernel: integrate BakaSU and SUSFS permanently [skip ci]"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+          fi
+          test -f .delta-kernel-bakasus-susfs-integrated
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "ERROR: source tree is still dirty after integration commit"
+            git status --short
+            exit 1
+          fi
+          echo "BakaSU + SUSFS integration is committed; source tree is clean."
+          echo "BakaSU + SUSFS integration committed to repository" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate the shared SM8150 configuration
         run: |
