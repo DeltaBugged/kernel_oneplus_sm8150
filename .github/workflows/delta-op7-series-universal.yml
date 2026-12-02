@@ -23,6 +23,23 @@ jobs:
 
       # Keep downloaded .deb files between workflow runs. Ubuntu runner images
       # otherwise purge APT archives automatically after each install.
+      # BakaSU's Kbuild requires its source directory to have Git metadata.
+      # The source itself is tracked in this repository; recreate a local-only
+      # Git repository in the runner so Kbuild can calculate its version.
+      - name: Prepare local BakaSU Git metadata
+        if: hashFiles('KernelSU/kernel/Kbuild') != ''
+        run: |
+          set -euo pipefail
+          if [ ! -e KernelSU/.git ]; then
+            git -C KernelSU init
+            git -C KernelSU config user.name "Delta Kernel CI"
+            git -C KernelSU config user.email "delta-kernel-ci@users.noreply.github.com"
+            git -C KernelSU add -A
+            git -C KernelSU commit -m "BakaSU source snapshot for kernel build"
+          fi
+          test -e KernelSU/.git
+          echo "BakaSU local Git metadata ready for Kbuild"
+
       - name: Cache APT package downloads
         uses: actions/cache@v4
         with:
