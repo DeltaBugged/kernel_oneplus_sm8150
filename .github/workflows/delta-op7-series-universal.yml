@@ -329,6 +329,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # setup.sh clones BakaSU into KernelSU/. Remove its nested Git
+          # metadata so the driver and full source are committed as normal files.
+          rm -rf KernelSU/.git
+          # GNU patch leaves .orig backups when a hunk applies with offsets/fuzz.
+          find . -type f -name '*.orig' -delete
+          # The pinned SUSFS patch contains a few trailing-space lines.
+          sed -i 's/[[:blank:]]\+$//' fs/susfs.c mm/memory.c
           touch .delta-kernel-bakasus-susfs-integrated
           git add -A
           git diff --cached --check
