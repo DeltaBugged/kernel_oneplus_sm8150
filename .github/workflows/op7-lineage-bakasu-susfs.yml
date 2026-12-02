@@ -15,19 +15,11 @@ jobs:
       run:
         working-directory: kernel-src
     steps:
-      - name: Check out Delta Kernel integration assets
+      - name: Check out permanently integrated Delta Kernel source
         uses: actions/checkout@v4
         with:
           repository: DeltaBugged/kernel_oneplus_sm8150
           ref: op7-lineage-bakasu-susfs
-          path: integration-source
-          fetch-depth: 1
-
-      - name: Check out official LineageOS OP7 kernel source
-        uses: actions/checkout@v4
-        with:
-          repository: LineageOS/android_kernel_oneplus_sm8150
-          ref: lineage-24.0
           path: kernel-src
           fetch-depth: 1
 
@@ -43,285 +35,23 @@ jobs:
             ln -sf "$(command -v llvm-${tool}-14)" "/usr/local/bin/llvm-${tool}"
           done
 
-      - name: Stage pinned SUSFS integration assets
+      - name: Verify permanently vendored BakaSU and SUSFS source
         run: |
           set -euo pipefail
-          mkdir -p patches
-          cp ../integration-source/patches/susfs-4.14.patch patches/
-          cp ../integration-source/patches/susfs-inline-hooks.sh patches/
-          test -s patches/susfs-4.14.patch
-          test -s patches/susfs-inline-hooks.sh
-
-      - name: Integrate pinned BakaSU source
-        run: |
-          set -euo pipefail
-          BAKASU_COMMIT=57b2db6076f439cfd489f14576444e8f0f2f0a25
-          curl -fLSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/${BAKASU_COMMIT}/kernel/setup.sh" -o /tmp/bakasu-setup.sh
-          bash /tmp/bakasu-setup.sh "${BAKASU_COMMIT}"
-          test "$(git -C KernelSU rev-parse HEAD)" = "${BAKASU_COMMIT}"
+          test -s KernelSU/BAKASU_COMMIT
+          test "$(cat KernelSU/BAKASU_COMMIT)" = "57b2db6076f439cfd489f14576444e8f0f2f0a25"
+          test -s KernelSU/kernel/Kconfig
+          test -s KernelSU/kernel/Makefile
           test -L drivers/kernelsu
           test "$(readlink drivers/kernelsu)" = "../KernelSU/kernel"
-
-          # Linux 4.14 + Clang LTO can leave the init.rc static-key
-          # jump-table relocation without its key symbol. Keep this one
-          # runtime gate as a normal bool on 4.14; newer kernels retain
-          # BakaSU's static-key implementation.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("KernelSU/kernel/runtime/ksud_integration.c")
-          s = p.read_text()
-          old = "#if defined(CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK) && defined(KSU_COMPAT_USE_STATIC_KEY)"
-          new = old + " && LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0)"
-          if s.count(old) != 1:
-              raise SystemExit("Expected exactly one BakaSU init.rc static-key selector")
-          s = s.replace(old, new, 1)
-          if new not in s or "bool ksu_init_rc_hook __read_mostly = true;" not in s:
-              raise SystemExit("Linux 4.14 init.rc bool fallback was not selected")
-          p.write_text(s)
-          print("Linux 4.14: using bool init.rc hook gate (avoids unresolved LTO jump-table key)")
-          PY
-
-          # BakaSU's LSM init.rc hook must use the same gate that the
-          # runtime selected. With SUSFS enabled, runtime defines
-          # ksu_is_init_rc_hook_enabled (not ksu_init_rc_hook).
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("KernelSU/kernel/hook/lsm_hooks.c")
-          s = p.read_text()
-          s = s.replace(
-              "#include <linux/init.h>\n",
-              "#include <linux/init.h>\n#include <linux/jump_label.h>\n",
-              1
-          )
-          old = """#ifdef KSU_COMPAT_USE_STATIC_KEY
-          extern struct static_key_true ksu_init_rc_hook;
-          #else
-          extern bool ksu_init_rc_hook __read_mostly;
-          #endif"""
-          new = """#ifdef CONFIG_KSU_SUSFS
-          extern struct static_key_true ksu_is_init_rc_hook_enabled;
-          #define ksu_initrc_hook_active() static_branch_unlikely(&ksu_is_init_rc_hook_enabled)
-          #elif defined(KSU_COMPAT_USE_STATIC_KEY) && LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0)
-          extern struct static_key_true ksu_init_rc_hook;
-          #define ksu_initrc_hook_active() static_branch_unlikely(&ksu_init_rc_hook)
-          #else
-          extern bool ksu_init_rc_hook __read_mostly;
-          #define ksu_initrc_hook_active() unlikely(ksu_init_rc_hook)
-          #endif"""
-          if s.count(old) != 1:
-              raise SystemExit("Could not uniquely locate BakaSU init.rc LSM gate declaration")
-          s = s.replace(old, new, 1)
-          old_call = """#ifdef KSU_COMPAT_USE_STATIC_KEY
-              if (static_branch_unlikely(&ksu_init_rc_hook))
-                  ksu_handle_initrc(file);
-          #else
-              if (unlikely(ksu_init_rc_hook))
-                  ksu_handle_initrc(file);
-              else {
-          #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0) && !defined(KSU_COMPAT_HAS_LIST_OF_LSM_HOOKS)
-                  // 4.2- always don't have static key
-                  // static key since 4.3
-                  // there really unregister file_permission
-                  stop_machine(ksu_unregister_file_permission, NULL, NULL);
-          #endif
-              }
-          #endif"""
-          new_call = """    if (ksu_initrc_hook_active())
-                    ksu_handle_initrc(file);"""
-          if s.count(old_call) != 1:
-              raise SystemExit("Could not uniquely locate complete BakaSU init.rc LSM gate block")
-          s = s.replace(old_call, new_call, 1)
-          if "ksu_is_init_rc_hook_enabled" not in s or "ksu_initrc_hook_active()" not in s:
-              raise SystemExit("SUSFS-aware init.rc LSM gate patch did not apply")
-          p.write_text(s)
-          print("BakaSU LSM init.rc hook now uses SUSFS runtime static key when SUSFS is enabled")
-          PY
-
-          grep -Fq 'obj-$(CONFIG_KSU) += kernelsu/' drivers/Makefile
-          grep -Fq 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig
-          grep -Fq 'config KSU_MANUAL_HOOK' KernelSU/kernel/Kconfig
-          grep -Fq 'config KSU_MANUAL_HOOK_AUTO_SETUID_HOOK' KernelSU/kernel/Kconfig
-          grep -Fq 'config KSU_MANUAL_HOOK_AUTO_INITRC_HOOK' KernelSU/kernel/Kconfig
-          grep -Fq 'config KSU_MANUAL_HOOK_AUTO_INPUT_HOOK' KernelSU/kernel/Kconfig
-          echo "BakaSU pinned commit: ${BAKASU_COMMIT}"
-          echo "BakaSU pinned commit: ${BAKASU_COMMIT}" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Apply SUSFS v2.4.0 Linux 4.14 patch and inline hooks
-        run: |
-          set -euo pipefail
-          echo "=== Apply the pinned in-repository SUSFS 4.14 patch ==="
-          python3 - <<'PY'
-          from pathlib import Path
-          source = Path("patches/susfs-4.14.patch").read_text()
-          sections = source.split("diff --git ")[1:]
-          kept = []
-          for section in sections:
-              if section.startswith("a/fs/proc/cmdline.c "):
-                  continue
-              kept.append("diff --git " + section)
-          Path("/tmp/susfs-filtered.patch").write_text("".join(kept))
-          PY
-          patch --batch --forward --dry-run -p1 < /tmp/susfs-filtered.patch
-          patch --batch --forward -p1 < /tmp/susfs-filtered.patch
-
-          # BakaSU puts KSU_SUSFS inside a choice with MANUAL_HOOK. Move it
-          # outside so SUSFS and manual hooks can be enabled simultaneously.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("KernelSU/kernel/Kconfig")
-          s = p.read_text()
-          start = s.index("config KSU_SUSFS\n")
-          end = s.index("endchoice", start)
-          block = s[start:end].rstrip()
-          s = s[:start] + s[end:]
-          pos = s.index("endchoice") + len("endchoice")
-          s = s[:pos] + "\n\n" + block + s[pos:]
-          if s.index("config KSU_SUSFS") < s.index("endchoice"):
-              raise SystemExit("KSU_SUSFS remains inside the hook choice")
-          if s.count("config KSU_SUSFS\n") != 1:
-              raise SystemExit("Expected exactly one KSU_SUSFS Kconfig entry")
-          p.write_text(s)
-          PY
-
-          # This 4.14 tree has a cmdline function that differs from the
-          # upstream patch hunk; install the equivalent spoof path explicitly.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("fs/proc/cmdline.c")
-          s = p.read_text()
-          old = '''static int cmdline_proc_show(struct seq_file *m, void *v)
-          {
-          \tseq_printf(m, "%s\\n", proc_command_line);
-          \treturn 0;
-          }'''
-          new = '''#ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
-          extern struct static_key_false susfs_is_fake_cmdline_or_bootconfig_buffer_set;
-          extern void susfs_spoof_cmdline_or_bootconfig(struct seq_file *m);
-          #endif
-
-          static int cmdline_proc_show(struct seq_file *m, void *v)
-          {
-          #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
-          \tif (static_branch_likely(&susfs_is_fake_cmdline_or_bootconfig_buffer_set)) {
-          \t\tsusfs_spoof_cmdline_or_bootconfig(m);
-          \t\tseq_putc(m, '\\n');
-          \t\treturn 0;
-          \t}
-          #endif
-          \tseq_printf(m, "%s\\n", proc_command_line);
-          \treturn 0;
-          }'''
-          if s.count(old) != 1:
-              raise SystemExit("Could not uniquely match fs/proc/cmdline.c function")
-          p.write_text(s.replace(old, new, 1))
-          PY
-
-          # The 4.14 KSTAT hunk needs SUSFS definitions, not linux/stat.h.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("fs/stat.c")
-          s = p.read_text()
-          inc = """#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-          #include <linux/susfs_def.h>
-          #endif
-          """
-          if "include <linux/susfs_def.h>" not in s:
-              anchor = "#include <asm/unistd.h>\n"
-              if s.count(anchor) != 1:
-                  raise SystemExit("Could not find unique fs/stat.c include insertion point")
-              s = s.replace(anchor, anchor + "\n" + inc, 1)
-          for token in ("susfs_is_current_app_uid", "STATX_SUS_KSTAT", "STATX_SUS_KSTAT_FUSE"):
-              if token not in s:
-                  raise SystemExit(f"fs/stat.c missing expected KSTAT token: {token}")
-          p.write_text(s)
-          PY
-
-          echo "=== Install BakaSU-compatible inline hooks ==="
-          bash patches/susfs-inline-hooks.sh
-          for spec in \
-            "fs/exec.c:ksu_handle_execveat" \
-            "fs/open.c:ksu_handle_faccessat" \
-            "fs/stat.c:ksu_handle_stat" \
-            "fs/stat.c:ksu_handle_vfs_fstat" \
-            "fs/read_write.c:ksu_handle_sys_read(fd, &buf, &count)" \
-            "drivers/input/input.c:ksu_handle_input_handle_event" \
-            "kernel/reboot.c:ksu_handle_sys_reboot" \
-            "kernel/sys.c:ksu_handle_setresuid"; do
-            IFS=: read -r file symbol <<< "$spec"
-            grep -Fq "$symbol" "$file" || { echo "ERROR: missing hook $symbol in $file"; exit 1; }
-          done
-
-          # BakaSU v57b2db6 uses its built-in LSM task_fix_setuid hook on
-          # Linux 4.14. The hook is registered from ksu_hook_init(); it is
-          # not a ksu_handle_setuid() call in security/security.c.
-          grep -Fq 'LSM_HOOK_INIT(task_fix_setuid, ksu_task_fix_setuid)' KernelSU/kernel/hook/lsm_hooks.c || {
-            echo "ERROR: BakaSU task_fix_setuid LSM hook is missing"; exit 1;
-          }
-          grep -Fq 'ksu_lsm_hook_built_in_init();' KernelSU/kernel/core/init.c || {
-            echo "ERROR: BakaSU built-in LSM hook initialization is missing"; exit 1;
-          }
-          echo "BakaSU automatic setuid LSM hook registration verified."
-
-          grep -Fq '#define SUSFS_VERSION "v2.4.0"' include/linux/susfs.h
           test -s fs/susfs.c
           test -s include/linux/susfs.h
           test -s include/linux/susfs_def.h
-
-          # Preserve the narrow seccomp exception needed for BakaSU's reboot
-          # supercall. Only the KSU magic request bypasses the Android filter.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("kernel/seccomp.c")
-          s = p.read_text()
-          include = "#include <linux/sysctl.h>"
-          if "#include <asm/unistd.h>" not in s:
-              if s.count(include) != 1:
-                  raise SystemExit("Could not find unique seccomp include anchor")
-              s = s.replace(include, include + "\n#include <asm/unistd.h>", 1)
-          anchor = """\tthis_syscall = sd ? sd->nr :
-          \t\tsyscall_get_nr(current, task_pt_regs(current));
-
-          \tswitch (mode) {"""
-          replacement = """\tthis_syscall = sd ? sd->nr :
-          \t\tsyscall_get_nr(current, task_pt_regs(current));
-
-          #ifdef CONFIG_KSU_MANUAL_HOOK
-          \t/*
-          \t * Android app seccomp filters commonly deny reboot(2). BakaSU
-          \t * obtains its driver fd through this exact reboot supercall.
-          \t * Ordinary reboot requests remain subject to the original filter.
-          \t */
-          \tif (mode == SECCOMP_MODE_FILTER && this_syscall == __NR_reboot) {
-          \t\tunsigned long args[6];
-
-          \t\tif (sd) {
-          \t\t\targs[0] = sd->args[0];
-          \t\t\targs[1] = sd->args[1];
-          \t\t\targs[2] = sd->args[2];
-          \t\t} else {
-          \t\t\tsyscall_get_arguments(current, task_pt_regs(current), 0, 6, args);
-          \t\t}
-
-          \t\tif ((u32)args[0] == 0xDEADBEEF &&
-          \t\t    (u32)args[1] == 0xCAFEBABE &&
-          \t\t    (u32)args[2] == 0)
-          \t\t\treturn 0;
-          \t}
-          #endif
-
-          \tswitch (mode) {"""
-          if s.count(anchor) != 1:
-              raise SystemExit("Could not uniquely match seccomp syscall dispatch")
-          s = s.replace(anchor, replacement, 1)
-          for token in ("0xDEADBEEF", "0xCAFEBABE",
-                        "mode == SECCOMP_MODE_FILTER && this_syscall == __NR_reboot"):
-              if token not in s:
-                  raise SystemExit(f"Missing BakaSU seccomp exception: {token}")
-          p.write_text(s)
-          PY
-          git diff --check
-          echo "SUSFS v2.4.0 and BakaSU hook integration source checks passed."
-          echo "SUSFS v2.4.0 + BakaSU inline hooks" >> "$GITHUB_STEP_SUMMARY"
+          grep -Fq '#define SUSFS_VERSION "v2.4.0"' include/linux/susfs.h
+          grep -Fq 'obj-$(CONFIG_KSU) += kernelsu/' drivers/Makefile
+          grep -Fq 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+          grep -Fq 'obj-$(CONFIG_KSU_SUSFS) += susfs.o' fs/Makefile
+          echo "Permanent BakaSU + SUSFS v2.4.0 source verified."
 
       - name: Generate kernel configuration
         run: |
@@ -452,7 +182,7 @@ jobs:
           test -s out/arch/arm64/boot/Image.gz-dtb
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
           cp out/arch/arm64/boot/Image.gz-dtb anykernel/Image.gz-dtb
-          cp "$GITHUB_WORKSPACE/integration-source/AnyKernel3/anykernel.sh" anykernel/anykernel.sh
+          cp AnyKernel3/anykernel.sh anykernel/anykernel.sh
           (
             cd anykernel
             zip -r9 "$GITHUB_WORKSPACE/Delta-Kernel-OP7-LineageOS-24.0-BakaSU-SUSFS-WiFi.zip" . -x '.git/*' 'README.md' '*placeholder'
