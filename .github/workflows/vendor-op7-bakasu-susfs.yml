@@ -324,6 +324,10 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s\n' "57b2db6076f439cfd489f14576444e8f0f2f0a25" > KernelSU/BAKASU_COMMIT
+          # The setup script clones BakaSU; remove its nested Git metadata so the
+          # repository commits the actual source files, not a gitlink.
+          rm -rf KernelSU/.git
+          test ! -e KernelSU/.git
           test -s KernelSU/kernel/Kconfig
           test -s KernelSU/kernel/Makefile
           test -L drivers/kernelsu
