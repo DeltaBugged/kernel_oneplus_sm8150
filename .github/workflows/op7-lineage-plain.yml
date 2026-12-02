@@ -1,0 +1,155 @@
+name: Delta Kernel - OP7 Plain LineageOS 24.0
+run-name: "OP7 Plain LineageOS 24.0 / ${{ github.sha }}"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Check out official LineageOS SM8150 kernel
+        uses: actions/checkout@v4
+        with:
+          repository: LineageOS/android_kernel_oneplus_sm8150
+          ref: lineage-24.0
+          path: kernel-src
+          fetch-depth: 1
+
+      - name: Install build dependencies and Clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex build-essential cpio curl libssl-dev libelf-dev python3 zip clang-14 lld-14 llvm-14 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi device-tree-compiler
+
+      - name: Link LLVM 14 tool names expected by this kernel
+        run: |
+          set -euo pipefail
+          for tool in ar nm objcopy objdump strip; do
+            ln -sf "$(command -v llvm-${tool}-14)" "/usr/local/bin/llvm-${tool}"
+          done
+
+      - name: Generate clean OnePlus SM8150 configuration
+        working-directory: kernel-src
+        env:
+          OUT_DIR: ${{ runner.temp }}/op7-kernel-out
+        run: |
+          set -euo pipefail
+          make ARCH=arm64 O="$OUT_DIR" vendor/sm8150-perf_defconfig
+
+      - name: Merge official OPlus and OP7 device config fragments
+        working-directory: kernel-src
+        env:
+          OUT_DIR: ${{ runner.temp }}/op7-kernel-out
+        run: |
+          set -euo pipefail
+          test -s arch/arm64/configs/vendor/oplus.config
+          test -s arch/arm64/configs/vendor/oplus_non_dynamic.config
+          scripts/kconfig/merge_config.sh -m -O "$OUT_DIR" "$OUT_DIR/.config" \
+            arch/arm64/configs/vendor/oplus.config \
+            arch/arm64/configs/vendor/oplus_non_dynamic.config
+          make ARCH=arm64 O="$OUT_DIR" olddefconfig
+
+          echo "=== Effective OnePlus configuration ==="
+          grep -E '^(CONFIG_OPLUS_|CONFIG_TOUCHPANEL_|CONFIG_TOUCHSCREEN_)' "$OUT_DIR/.config" || true
+          echo "=== Verify plain build: no root/SUSFS config enabled ==="
+          if grep -E '^(CONFIG_KSU|CONFIG_KSU_|CONFIG_BAKASU|CONFIG_SUSFS)' "$OUT_DIR/.config"; then
+            echo "Unexpected root or SUSFS config found in plain build"
+            exit 1
+          fi
+
+      - name: Compile plain OP7 kernel image
+        working-directory: kernel-src
+        env:
+          OUT_DIR: ${{ runner.temp }}/op7-kernel-out
+        run: |
+          set -euo pipefail
+          make -j"$(nproc --all)" O="$OUT_DIR" ARCH=arm64 \
+            CC=clang-14 LD=ld.lld-14 \
+            AR=llvm-ar-14 NM=llvm-nm-14 \
+            OBJCOPY=llvm-objcopy-14 OBJDUMP=llvm-objdump-14 STRIP=llvm-strip-14 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            DTC=/usr/bin/dtc \
+            Image.gz-dtb
+          test -s "$OUT_DIR/arch/arm64/boot/Image.gz-dtb"
+
+      - name: Record build information
+        working-directory: kernel-src
+        env:
+          OUT_DIR: ${{ runner.temp }}/op7-kernel-out
+        run: |
+          set -euo pipefail
+          {
+            echo "## OP7 plain kernel build"
+            echo
+            echo "- Device target: OnePlus 7 (guacamoleb)"
+            echo "- Kernel source: LineageOS/android_kernel_oneplus_sm8150"
+            echo "- Source branch: lineage-24.0"
+            echo "- Source commit: $(git rev-parse HEAD)"
+            echo "- Kernel release: $(make -s O="$OUT_DIR" ARCH=arm64 kernelrelease)"
+            echo "- Root integration: none (plain kernel)"
+            echo "- SUSFS: none"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload raw kernel image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Delta-Kernel-OP7-Plain-Image
+          path: ${{ runner.temp }}/op7-kernel-out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Package OP7 AnyKernel3 ZIP
+        env:
+          IMAGE_PATH: ${{ runner.temp }}/op7-kernel-out/arch/arm64/boot/Image.gz-dtb
+        run: |
+          set -euo pipefail
+          test -s "$IMAGE_PATH"
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
+          cp "$IMAGE_PATH" anykernel/Image.gz-dtb
+          cat > anykernel/anykernel.sh <<'EOF'
+          ### AnyKernel3 Ramdisk Mod Script
+          ## osm0sis @ xda-developers
+
+          properties() { '
+          kernel.string=Delta Kernel Plain LineageOS 24.0 for OnePlus 7
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=guacamoleb
+          supported.versions=
+          supported.patchlevels=
+          supported.vendorpatchlevels=
+          '; }
+
+          BLOCK=auto;
+          IS_SLOT_DEVICE=auto;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+
+          . tools/ak3-core.sh;
+
+          dump_boot;
+          write_boot;
+          EOF
+          (
+            cd anykernel
+            zip -r9 "$GITHUB_WORKSPACE/Delta-Kernel-OP7-Plain-LineageOS-24.0.zip" . -x '.git/*' 'README.md' '*placeholder'
+          )
+          unzip -l "$GITHUB_WORKSPACE/Delta-Kernel-OP7-Plain-LineageOS-24.0.zip"
+          test -s "$GITHUB_WORKSPACE/Delta-Kernel-OP7-Plain-LineageOS-24.0.zip"
+
+      - name: Upload OP7 flashable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Delta-Kernel-OP7-Plain-LineageOS-24.0
+          path: Delta-Kernel-OP7-Plain-LineageOS-24.0.zip
+          if-no-files-found: error
+          retention-days: 14
