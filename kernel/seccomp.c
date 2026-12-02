@@ -27,6 +27,7 @@
 #include <linux/slab.h>
 #include <linux/syscalls.h>
 #include <linux/sysctl.h>
+#include <asm/unistd.h>
 
 /* Not exposed in headers: strictly internal use only. */
 #define SECCOMP_MODE_DEAD	(SECCOMP_MODE_FILTER + 1)
@@ -798,6 +799,30 @@ int __secure_computing(const struct seccomp_data *sd)
 
 	this_syscall = sd ? sd->nr :
 		syscall_get_nr(current, task_pt_regs(current));
+
+#ifdef CONFIG_KSU_MANUAL_HOOK
+	/*
+	 * Android app seccomp filters commonly deny reboot(2). BakaSU
+	 * obtains its driver fd through this exact reboot supercall.
+	 * Ordinary reboot requests remain subject to the original filter.
+	 */
+	if (mode == SECCOMP_MODE_FILTER && this_syscall == __NR_reboot) {
+		unsigned long args[6];
+
+		if (sd) {
+			args[0] = sd->args[0];
+			args[1] = sd->args[1];
+			args[2] = sd->args[2];
+		} else {
+			syscall_get_arguments(current, task_pt_regs(current), 0, 6, args);
+		}
+
+		if ((u32)args[0] == 0xDEADBEEF &&
+		    (u32)args[1] == 0xCAFEBABE &&
+		    (u32)args[2] == 0)
+			return 0;
+	}
+#endif
 
 	switch (mode) {
 	case SECCOMP_MODE_STRICT:
