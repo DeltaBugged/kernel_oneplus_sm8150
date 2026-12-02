@@ -7,6 +7,8 @@ on:
       - delta-op7-series
     paths:
       - '.github/workflows/delta-op7-series-universal.yml'
+      - 'patches/susfs-4.14.patch'
+      - 'patches/susfs-inline-hooks.sh'
 
 permissions:
   contents: read
