@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: vendor-op7-bakasu-susfs-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   vendor:
     runs-on: ubuntu-24.04
